@@ -7,7 +7,6 @@ const BASE: L.PathOptions = { color: '#ffffff', weight: 0.6, fillColor: '#9fb8a0
 const SELECTED: L.PathOptions = { fillColor: '#e8833a' };
 const REACHABLE: L.PathOptions = { fillColor: '#f6d55c', weight: 1 };
 const HERE: L.PathOptions = { fillColor: '#f2a900', weight: 1.5 };
-const GOAL: L.PathOptions = { fillColor: '#d1495b', weight: 1.5 };
 
 @Component({
   selector: 'app-world-map',
@@ -22,7 +21,6 @@ export class WorldMap {
   readonly selected = model<string | null>(null);
   
   readonly start = input<string | null>(null);
-  readonly destination = input<string | null>(null);
   readonly reachable = input<string[]>([]);
 
   private readonly host = viewChild.required<ElementRef<HTMLDivElement>>('host');
@@ -56,7 +54,6 @@ export class WorldMap {
     effect(() => {
       this.selected();
       this.start();
-      this.destination();
       this.reachable();
       untracked(() => this.restyle());
     });
@@ -93,8 +90,7 @@ export class WorldMap {
   private styleFor(name: string | null): L.PathOptions {
     if (!name) return BASE;
     let style: L.PathOptions = BASE;
-    if (name === this.destination()) style = { ...BASE, ...GOAL };
-    else if (name === this.start()) style = { ...BASE, ...HERE };
+    if (name === this.start()) style = { ...BASE, ...HERE };
     else if (this.reachable().includes(name)) style = { ...BASE, ...REACHABLE };
     else if (name === this.selected()) style = { ...BASE, ...SELECTED };
     return name === this.selected() ? { ...style, color: '#1c2a33', weight: 2.5 } : style;
@@ -114,7 +110,7 @@ export class WorldMap {
   private updateLabels(): void {
     if (!this.labels) return;
     this.labels.clearLayers();
-    const wanted = new Set([this.start(), this.destination(), ...this.reachable()].filter((n): n is string => !!n));
+    const wanted = new Set([this.start(), ...this.reachable()].filter((n): n is string => !!n));
     this.layer?.eachLayer((l) => {
       const name = nameOf(l);
       if (!name || !wanted.has(name)) return;

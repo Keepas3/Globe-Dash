@@ -1,6 +1,6 @@
 # GlobeDash
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.3.1.
+An Angular app for researching and planning a trip. Click a country on a world map to see facts, a weather forecast, cities and landmarks from live REST APIs. Then plan a trip with your budget, dates and currency.
 
 ## Development server
 
