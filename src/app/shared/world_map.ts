@@ -1,6 +1,7 @@
-import { Component, DestroyRef, ElementRef, afterNextRender, effect, inject, input, model, signal, untracked, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, afterNextRender, effect, inject, input, model, output, signal, untracked, viewChild } from '@angular/core';
 import type { Feature, FeatureCollection } from 'geojson';
 import * as L from 'leaflet';
+import type { Place } from '../core/places';
 import { WorldDataService } from '../core/world_service';
 
 const BASE: L.PathOptions = { color: '#ffffff', weight: 0.6, fillColor: '#9fb8a0', fillOpacity: 1, bubblingMouseEvents: false };
@@ -22,6 +23,9 @@ export class WorldMap {
   
   readonly start = input<string | null>(null);
   readonly reachable = input<string[]>([]);
+  readonly cities = input<Place[]>([]);
+  readonly activeCity = input<Place | null>(null);
+  readonly citySelected = output<Place>();
 
   private readonly host = viewChild.required<ElementRef<HTMLDivElement>>('host');
   private readonly data = inject(WorldDataService);
@@ -30,6 +34,7 @@ export class WorldMap {
   private layer?: L.GeoJSON;
   private labels?: L.LayerGroup;
   private resizeObserver?: ResizeObserver;
+  private cityLayer?: L.LayerGroup;
 
   constructor() {
     this.data.load();
@@ -42,6 +47,8 @@ export class WorldMap {
         maxBoundsViscosity: 1,
       }).setView([20, 0], 2);
       this.labels = L.layerGroup().addTo(this.map);
+      this.map.createPane('cities').style.zIndex = '450';
+      this.cityLayer = L.layerGroup().addTo(this.map);
       this.map.on('click', () => this.selected.set(null));
       this.resizeObserver = new ResizeObserver(() => this.map?.invalidateSize());
       this.resizeObserver.observe(this.host().nativeElement);
@@ -72,10 +79,35 @@ export class WorldMap {
       if (from) untracked(() => this.frame([from, ...next]));
     });
 
+    effect(() => {
+      const cities = this.cities();
+      const active = this.activeCity();
+      if (this.mapReady()) untracked(() => this.drawCities(cities, active));
+    });
+
     inject(DestroyRef).onDestroy(() => {
       this.resizeObserver?.disconnect();
       this.map?.remove();
     });
+  }
+
+  private drawCities(cities: Place[], active: Place | null): void {
+    this.cityLayer?.clearLayers();
+    for (const city of cities) {
+      const isActive = !!active && active.name === city.name && active.country === city.country;
+      L.circleMarker([city.lat, city.lon], {
+        pane: 'cities',
+        radius: isActive ? 9 : 6,
+        color: '#ffffff',
+        weight: 2,
+        fillColor: isActive ? '#1b7f9e' : '#1c2a33',
+        fillOpacity: 1,
+        bubblingMouseEvents: false,
+      })
+        .bindTooltip(city.name, { permanent: true, direction: 'top', offset: [0, -6], className: 'city-label' })
+        .on('click', () => this.citySelected.emit(city))
+        .addTo(this.cityLayer!);
+    }
   }
 
   private draw(countries: FeatureCollection): void {

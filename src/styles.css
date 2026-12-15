@@ -93,6 +93,21 @@ label.field {
   color: var(--muted);
 }
 
+.leaflet-tooltip.city-label {
+  padding: 1px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  color: #1c2a33;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.leaflet-tooltip.city-label::before {
+  display: none;
+}
+
 .leaflet-interactive:focus,
 .leaflet-interactive:focus-visible {
   outline: none;
