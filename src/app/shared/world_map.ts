@@ -29,6 +29,7 @@ export class WorldMap {
   private map?: L.Map;
   private layer?: L.GeoJSON;
   private labels?: L.LayerGroup;
+  private resizeObserver?: ResizeObserver;
 
   constructor() {
     this.data.load();
@@ -42,6 +43,8 @@ export class WorldMap {
       }).setView([20, 0], 2);
       this.labels = L.layerGroup().addTo(this.map);
       this.map.on('click', () => this.selected.set(null));
+      this.resizeObserver = new ResizeObserver(() => this.map?.invalidateSize());
+      this.resizeObserver.observe(this.host().nativeElement);
       this.mapReady.set(true);
     });
 
@@ -69,7 +72,10 @@ export class WorldMap {
       if (from) untracked(() => this.frame([from, ...next]));
     });
 
-    inject(DestroyRef).onDestroy(() => this.map?.remove());
+    inject(DestroyRef).onDestroy(() => {
+      this.resizeObserver?.disconnect();
+      this.map?.remove();
+    });
   }
 
   private draw(countries: FeatureCollection): void {

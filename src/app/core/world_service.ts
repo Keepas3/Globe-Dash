@@ -1,8 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import type { FeatureCollection } from 'geojson';
-
-export type LoadStatus = 'idle' | 'loading' | 'ok' | 'error';
+import { LoadStatus } from './tracker';
 
 @Injectable({ providedIn: 'root' })
 export class WorldDataService {
@@ -12,7 +11,7 @@ export class WorldDataService {
   readonly status = signal<LoadStatus>('idle');
 
   load(): void {
-    if (this.status() !== 'idle') return;
+    if (this.status() === 'loading' || this.status() === 'ok') return;
     this.status.set('loading');
     this.http.get<FeatureCollection>('countries.geojson').subscribe({
       next: (countries) => {
