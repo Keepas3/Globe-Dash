@@ -1,0 +1,120 @@
+<h1>Plan a trip</h1>
+<p class="hint">Pick a country, see places to visit, and convert spending money.</p>
+
+<div class="grid">
+    <section class="card" aria-labelledby="country-heading">
+        <h2 id="country-heading">Country and landmarks</h2>
+        <app-status [status]="countries.state().status" [error]="countries.state().error" (retry)="loadCountries()">
+            <label class="field">
+                Country
+                <select [ngModel]="selectedCountryCode()" (ngModelChange)="selectCountry($event)" name="country">
+                    @for (country of countries.state().data ?? []; track country.id) {
+                    <option [value]="country.id">{{ country.name }}</option>
+                    }
+                </select>
+            </label>
+            @if (selectedCountry(); as country) {
+            <p class="facts">
+                <strong>{{ country.capital || 'Capital not listed' }}</strong>
+                <span>{{ country.region }}</span>
+                <span>{{ country.incomeLevel }}</span>
+            </p>
+            }
+        </app-status>
+
+        @if (selectedCountry()) {
+        <app-status [status]="landmarks.state().status" [error]="landmarks.state().error" (retry)="loadLandmarks()">
+            @if (landmarks.state().data?.length) {
+            <div class="landmarks">
+                @for (landmark of landmarks.state().data ?? []; track landmark.url) {
+                <article class="landmark">
+                    @if (landmark.thumbnail) {
+                    <img [src]="landmark.thumbnail" [alt]="landmark.title" loading="lazy" />
+                    }
+                    <h3>
+                        <a [href]="landmark.url" target="_blank" rel="noopener">{{
+                            landmark.title
+                            }}</a>
+                    </h3>
+                    <p>{{ landmark.extract }}</p>
+                </article>
+                }
+            </div>
+            } @else if (landmarks.state().status === 'ok') {
+            <p class="hint">No landmarks came back for this country.</p>
+            }
+        </app-status>
+        }
+    </section>
+
+    <section class="card" aria-labelledby="currency-heading">
+        <h2 id="currency-heading">Currency exchange</h2>
+        <app-status [status]="currencies.state().status" [error]="currencies.state().error" (retry)="loadCurrencies()">
+            <form (ngSubmit)="convert()">
+                <label class="field">
+                    Amount
+                    <input type="number" name="amount" min="0" step="any" [(ngModel)]="amount" required />
+                </label>
+                <div class="exchange-row">
+                    <label class="field">
+                        From
+                        <select name="fromCurrency" [(ngModel)]="fromCurrency">
+                            @for (currency of currencies.state().data ?? []; track currency.code) {
+                            <option [value]="currency.code">
+                                {{ currency.code }} — {{ currency.name }}
+                            </option>
+                            }
+                        </select>
+                    </label>
+                    <button class="ghost swap" type="button" (click)="swapCurrencies()" aria-label="Swap currencies"
+                        title="Swap currencies">
+                        ⇄
+                    </button>
+                    <label class="field">
+                        To
+                        <select name="toCurrency" [(ngModel)]="toCurrency">
+                            @for (currency of currencies.state().data ?? []; track currency.code) {
+                            <option [value]="currency.code">
+                                {{ currency.code }} — {{ currency.name }}
+                            </option>
+                            }
+                        </select>
+                    </label>
+                </div>
+                <button type="submit" [disabled]="conversion.state().status === 'loading'">
+                    {{ conversion.state().status === 'loading' ? 'Converting…' : 'Convert' }}
+                </button>
+            </form>
+
+            @if (validationError()) {
+            <p class="message error-text" role="alert">{{ validationError() }}</p>
+            }
+            @if (conversion.state().status === 'error') {
+            <div class="message error-text" role="alert">
+                <span>{{ conversion.state().error }}</span>
+                <button class="ghost" type="button" (click)="convert()">Try again</button>
+            </div>
+            }
+            @if (conversion.state().data; as result) {
+            <output class="result" aria-live="polite">
+                <strong>
+                    {{ result.amount | number: '1.2-2' }} {{ result.from }} =
+                    {{ result.converted | number: '1.2-2' }} {{ result.to }}
+                </strong>
+                <span>
+                    1 {{ result.from }} = {{ result.rate | number: '1.4-6' }} {{ result.to }} · rate
+                    date {{ result.date }}
+                </span>
+            </output>
+            }
+        </app-status>
+
+        <aside class="budget-note">
+            <h3>Budget next</h3>
+            <p>
+                A trip budget can multiply days by daily lodging, food, transport, and activity
+                estimates, then pass the total through this currency converter.
+            </p>
+        </aside>
+    </section>
+</div>
