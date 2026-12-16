@@ -1,55 +1,66 @@
-import { DecimalPipe } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { CountryService } from '../core/country_service';
 import { Place, placesOf } from '../core/places';
+import { TripService } from '../core/trip_service';
+import { CountryPanel } from '../shared/country_panel';
+import { PlaceSearch } from '../shared/place_search';
 import { StatusMessage } from '../shared/status_message';
 import { WorldMap } from '../shared/world_map';
 
 @Component({
   selector: 'app-map-page',
-  imports: [DecimalPipe, WorldMap, StatusMessage],
+  imports: [WorldMap, CountryPanel, PlaceSearch, StatusMessage],
   template: `
     <h1>World map</h1>
 
-    <app-status [status]="countries.status()" error="The map could not be loaded." (retry)="countries.load()">
-      <p class="hint">{{ countries.countries().length }} countries on the map.</p>
-      <app-world-map [(selected)]="country" [cities]="places()" [activeCity]="place()" (citySelected)="city.set($event)" />
-    </app-status>
+    <div class="bar">
+      <button type="button" [disabled]="!countries.countries().length" (click)="trip.surprise()">Surprise me</button>
+      <app-place-search />
+    </div>
 
-    <section class="panel">
-      @if (country(); as name) {
-        <h2>{{ name }}</h2>
-        @if (place(); as chosen) {
-          <p>
-            <strong>{{ chosen.name }}</strong>
-            @if (chosen.capital) { (capital) }
-            @if (chosen.population) { · {{ chosen.population | number }} people }
-          </p>
-        }
-        <button type="button" (click)="country.set(null)">Clear</button>
+    <p class="hint">
+      @if (trip.destination(); as name) {
+        {{ name }} selected. Click a city dot to open its panel.
       } @else {
-        <p class="hint">Click any country on the map.</p>
+        Click any country on the map.
       }
-    </section>
+    </p>
+
+    <div class="layout" [class.with-panel]="trip.city()">
+      <app-status [status]="countries.status()" error="The map could not be loaded." (retry)="countries.load()">
+        <app-world-map
+          [(selected)]="trip.destination"
+          [cities]="places()"
+          [activeCity]="trip.city()"
+          (citySelected)="trip.city.set($event)"
+        />
+      </app-status>
+
+      @if (trip.city(); as chosen) {
+        <app-country-panel [place]="chosen" (closed)="trip.city.set(null)" />
+      }
+    </div>
   `,
   styles: `
-    .panel { margin-top: 1rem; padding: 1rem; border: 1px solid #d5dde3; border-radius: 12px; }
+    .bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.75rem; }
+    .layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+    @media (min-width: 700px) {
+      .layout.with-panel { grid-template-columns: minmax(0, 1fr) 320px; }
+      app-country-panel { height: 70vh; min-height: 320px; }
+    }
   `,
 })
 export class MapPage {
   protected readonly countries = inject(CountryService);
-  protected readonly country = signal<string | null>(null);
-  protected readonly city = signal<Place | null>(null);
+  protected readonly trip = inject(TripService);
 
   protected readonly places = computed<Place[]>(() => {
-    const selected = this.countries.countries().find((c) => c.name === this.country());
-    return selected ? placesOf(selected) : [];
-  });
-
-  protected readonly place = computed<Place | null>(() => {
-    const places = this.places();
-    const chosen = this.city();
-    return places.find((p) => p.name === chosen?.name && p.country === chosen?.country) ?? places.find((p) => p.capital) ?? places[0] ?? null;
+    const selected = this.countries.countries().find((c) => c.name === this.trip.destination());
+    if (!selected) return [];
+    const places = placesOf(selected);
+    const chosen = this.trip.city();
+    const listed = places.some((p) => p.name === chosen?.name);
+    return chosen && chosen.country === selected.name && !listed ? [...places, chosen] : places;
   });
 
   constructor() {

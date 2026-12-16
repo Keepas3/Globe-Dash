@@ -85,10 +85,22 @@ export class WorldMap {
       if (this.mapReady()) untracked(() => this.drawCities(cities, active));
     });
 
+    effect((onCleanup) => {
+      const city = this.activeCity();
+      if (!city) return;
+      const timer = setTimeout(() => this.bringIntoView(city), 400);
+      onCleanup(() => clearTimeout(timer));
+    });
+
     inject(DestroyRef).onDestroy(() => {
       this.resizeObserver?.disconnect();
       this.map?.remove();
     });
+  }
+
+  private bringIntoView(city: Place): void {
+    const point = L.latLng(city.lat, city.lon);
+    if (this.map && !this.map.getBounds().pad(-0.05).contains(point)) this.map.panTo(point);
   }
 
   private drawCities(cities: Place[], active: Place | null): void {
@@ -122,6 +134,7 @@ export class WorldMap {
       },
     }).addTo(this.map!);
     this.restyle();
+    this.zoomTo(this.selected());
   }
 
   

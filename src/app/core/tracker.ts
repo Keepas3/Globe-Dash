@@ -23,6 +23,11 @@ export class Tracker<T> {
   readonly state = signal<Loadable<T>>({ status: 'idle', data: null, error: '' });
   private subscription?: Subscription;
 
+  reset(): void {
+    this.subscription?.unsubscribe();
+    this.state.set({ status: 'idle', data: null, error: '' });
+  }
+
   run(source: Observable<T>): void {
     this.subscription?.unsubscribe();
     this.state.set({ status: 'loading', data: null, error: '' });
