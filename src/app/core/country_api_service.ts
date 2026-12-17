@@ -55,7 +55,7 @@ function coordinate(value: string): number | null {
 export class CountryApiService {
     private readonly http = inject(HttpClient);
 
-    /**
+    /*
      * World Bank's country endpoint also contains regional/income aggregates.
      * Their region id is "NA", so filtering those leaves selectable countries.
      */
@@ -82,14 +82,13 @@ export class CountryApiService {
             );
     }
 
-    /** Wikipedia search is a free, keyless source of landmark summaries/photos. */
     getLandmarks(country: string): Observable<Landmark[]> {
         const params = new HttpParams()
             .set('action', 'query')
             .set('format', 'json')
             .set('origin', '*')
             .set('generator', 'search')
-            .set('gsrsearch', `landmarks in ${country}`)
+            .set('gsrsearch', `Tourist sites in ${country}`)
             .set('gsrnamespace', 0)
             .set('gsrlimit', 9)
             .set('prop', 'pageimages|extracts|info')

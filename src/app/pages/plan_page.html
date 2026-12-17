@@ -109,12 +109,52 @@
             }
         </app-status>
 
-        <aside class="budget-note">
-            <h3>Budget next</h3>
-            <p>
-                A trip budget can multiply days by daily lodging, food, transport, and activity
-                estimates, then pass the total through this currency converter.
+        <section class="budget" aria-labelledby="budget-heading">
+            <h3 id="budget-heading">Daily budget allowance</h3>
+            <form (ngSubmit)="calculateDailyAllowance()">
+                <div class="budget-row">
+                    <label class="field">
+                        Total budget (USD)
+                        <input type="number" name="totalBudget" min="0" step="any" [(ngModel)]="totalBudget" required />
+                    </label>
+                    <label class="field">
+                        Trip days
+                        <input type="number" name="tripDays" min="1" step="any" [(ngModel)]="tripDays" required />
+                    </label>
+                </div>
+                <button type="submit">Calculate daily allowance</button>
+            </form>
+
+            @if (budgetValidationError()) {
+            <p class="message error-text" role="alert">{{ budgetValidationError() }}</p>
+            }
+            @if (dailyAllowance() !== null) {
+            <output class="result" aria-live="polite">
+                <strong>
+                    {{ totalBudget | number: '1.2-2' }} USD over {{ tripDays }} days =
+                    {{ dailyAllowance() | number: '1.2-2' }} USD per day
+                </strong>
+            </output>
+            }
+
+            @if (selectedCountry(); as country) {
+            @if (selectedMidRange(); as range) {
+            <p class="budget-note">
+                Estimated mid-range daily cost in {{ country.name }}:
+                <strong>{{ range.min }}–{{ range.max }} USD per day</strong>.
+                Source:
+                <a href="https://packzup.com/travel-cost-index-2026/" target="_blank" rel="noopener">Packzup Travel Cost
+                    Index 2026</a>.
             </p>
-        </aside>
+            } @else {
+            <p class="budget-note">
+                No Packzup mid-range daily cost estimate is available for {{ country.name }}.
+                Source:
+                <a href="https://packzup.com/travel-cost-index-2026/" target="_blank" rel="noopener">Packzup Travel Cost
+                    Index 2026</a>.
+            </p>
+            }
+            }
+        </section>
     </section>
 </div>

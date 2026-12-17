@@ -7,4 +7,4 @@ import { Component } from '@angular/core';
     <p class="hint">A searchable table of every country will go here.</p>
   `,
 })
-export class CountriesPage {}
+export class CountriesPage { }

@@ -5,6 +5,7 @@ import { tap } from 'rxjs';
 import { CountryApiService, CountryOption, Landmark } from '../core/country_api_service';
 import { CurrencyConversion, CurrencyOption, CurrencyService } from '../core/currency_service';
 import { Tracker } from '../core/tracker';
+import { packzupMidRangeFor } from '../core/travel_costs';
 import { StatusMessage } from '../shared/status_message';
 
 @Component({
@@ -23,7 +24,11 @@ export class PlanPage {
   protected readonly conversion = new Tracker<CurrencyConversion>();
   protected readonly selectedCountryCode = signal('');
   protected readonly validationError = signal('');
+  protected readonly budgetValidationError = signal('');
+  protected readonly dailyAllowance = signal<number | null>(null);
 
+  protected totalBudget = 1400;
+  protected tripDays = 7;
   protected amount = 100;
   protected fromCurrency = 'USD';
   protected toCurrency = 'EUR';
@@ -33,6 +38,11 @@ export class PlanPage {
       this.countries.state().data?.find((country) => country.id === this.selectedCountryCode()) ??
       null,
   );
+
+  protected readonly selectedMidRange = computed(() => {
+    const country = this.selectedCountry();
+    return country ? packzupMidRangeFor(country) : null;
+  });
 
   constructor() {
     this.loadCountries();
@@ -61,6 +71,19 @@ export class PlanPage {
   protected loadLandmarks(countryName = this.selectedCountry()?.name): void {
     if (!countryName) return;
     this.landmarks.run(this.countryApi.getLandmarks(countryName));
+  }
+
+  protected calculateDailyAllowance(): void {
+    const allowance = dailyAllowanceFor(this.totalBudget, this.tripDays);
+    if (allowance === null) {
+      this.dailyAllowance.set(null);
+      this.budgetValidationError.set(
+        'Enter a total budget of zero or more and a trip length greater than zero days.',
+      );
+      return;
+    }
+    this.budgetValidationError.set('');
+    this.dailyAllowance.set(allowance);
   }
 
   protected loadCurrencies(): void {
@@ -96,4 +119,11 @@ export class PlanPage {
     this.validationError.set('');
     this.conversion.run(this.currencyApi.convert(this.amount, this.fromCurrency, this.toCurrency));
   }
+}
+
+
+export function dailyAllowanceFor(totalBudget: number, tripDays: number): number | null {
+  if (!Number.isFinite(totalBudget) || totalBudget < 0) return null;
+  if (!Number.isFinite(tripDays) || tripDays <= 0) return null;
+  return totalBudget / tripDays;
 }
