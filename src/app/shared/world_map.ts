@@ -1,6 +1,7 @@
 import { Component, DestroyRef, ElementRef, afterNextRender, effect, inject, input, model, output, signal, untracked, viewChild } from '@angular/core';
 import type { Feature, FeatureCollection } from 'geojson';
 import * as L from 'leaflet';
+import type { Landmark } from '../core/country_api_service';
 import { type Place, samePlace } from '../core/places';
 import { WorldDataService } from '../core/world_service';
 
@@ -8,6 +9,8 @@ const BASE: L.PathOptions = { color: '#ffffff', weight: 0.6, fillColor: '#9fb8a0
 const SELECTED: L.PathOptions = { fillColor: '#e8833a' };
 const REACHABLE: L.PathOptions = { fillColor: '#f6d55c', weight: 1 };
 const HERE: L.PathOptions = { fillColor: '#f2a900', weight: 1.5 };
+const WORLD_CENTER: L.LatLngExpression = [20, 0];
+const WORLD_ZOOM = 2;
 const TILE_ZOOM = 4;
 const CITY_ZOOM = 7;
 const TILES_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}';
@@ -30,6 +33,7 @@ export class WorldMap {
   readonly cities = input<Place[]>([]);
   readonly activeCity = input<Place | null>(null);
   readonly favorites = input<Place[]>([]);
+  readonly sights = input<Landmark[]>([]);
   readonly citySelected = output<Place>();
 
   private readonly host = viewChild.required<ElementRef<HTMLDivElement>>('host');
@@ -41,6 +45,7 @@ export class WorldMap {
   private resizeObserver?: ResizeObserver;
   private cityLayer?: L.LayerGroup;
   private starLayer?: L.LayerGroup;
+  private sightLayer?: L.LayerGroup;
   private detailLevel = 0;
 
   constructor() {
@@ -53,13 +58,17 @@ export class WorldMap {
         maxBounds: [[-90, -180], [90, 180]],
         maxBoundsViscosity: 1,
         scrollWheelZoom: false,
-      }).setView([20, 0], 2);
+      }).setView(WORLD_CENTER, WORLD_ZOOM);
+      this.addResetButton(this.map);
+      document.addEventListener('keydown', this.onKey);
       L.tileLayer(TILES_URL, { minZoom: TILE_ZOOM, maxZoom: 16, attribution: TILES_CREDIT }).addTo(this.map);
       this.map.on('zoomend', () => this.updateDetail());
       const element = this.host().nativeElement;
       element.addEventListener('mousedown', () => this.map?.scrollWheelZoom.enable());
       element.addEventListener('mouseleave', () => this.map?.scrollWheelZoom.disable());
       this.labels = L.layerGroup().addTo(this.map);
+      this.map.createPane('sights').style.zIndex = '440';
+      this.sightLayer = L.layerGroup().addTo(this.map);
       this.map.createPane('cities').style.zIndex = '450';
       this.cityLayer = L.layerGroup().addTo(this.map);
       this.map.createPane('stars').style.zIndex = '460';
@@ -109,6 +118,16 @@ export class WorldMap {
     });
 
     effect((onCleanup) => {
+      const sights = this.sights();
+      const city = this.activeCity();
+      if (!this.mapReady()) return;
+      untracked(() => this.drawSights(sights));
+      if (!city || !sights.length) return;
+      const timer = setTimeout(() => this.frameSights(city, sights), 500);
+      onCleanup(() => clearTimeout(timer));
+    });
+
+    effect((onCleanup) => {
       const city = this.activeCity();
       if (!city) return;
       const timer = setTimeout(() => this.bringIntoView(city), 400);
@@ -116,14 +135,75 @@ export class WorldMap {
     });
 
     inject(DestroyRef).onDestroy(() => {
+      document.removeEventListener('keydown', this.onKey);
       this.resizeObserver?.disconnect();
       this.map?.remove();
     });
   }
 
+  private readonly onKey = (event: KeyboardEvent): void => {
+    const target = event.target as HTMLElement | null;
+    const typing = !!target && (target.isContentEditable || ['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName));
+    if (event.key === '0' && !typing && !event.ctrlKey && !event.metaKey && !event.altKey) this.resetView();
+  };
+
+  resetView(): void {
+    this.map?.setView(WORLD_CENTER, WORLD_ZOOM);
+  }
+
+  private addResetButton(map: L.Map): void {
+    const control = new L.Control({ position: 'topleft' });
+    control.onAdd = () => {
+      const bar = L.DomUtil.create('div', 'leaflet-bar');
+      const button = L.DomUtil.create('a', '', bar);
+      button.href = '#';
+      button.role = 'button';
+      button.title = 'Show the whole world (0)';
+      button.setAttribute('aria-label', 'Show the whole world');
+      button.textContent = '⌂';
+      button.style.fontSize = '20px';
+      L.DomEvent.disableClickPropagation(bar);
+      L.DomEvent.on(button, 'click', (event) => {
+        L.DomEvent.preventDefault(event);
+        this.resetView();
+      });
+      return bar;
+    };
+    control.addTo(map);
+  }
+
   private bringIntoView(city: Place): void {
     const point = L.latLng(city.lat, city.lon);
     if (this.map && !this.map.getBounds().pad(-0.05).contains(point)) this.map.panTo(point);
+  }
+
+  private drawSights(sights: Landmark[]): void {
+    this.sightLayer?.clearLayers();
+    for (const sight of sights) {
+      if (sight.lat === undefined || sight.lon === undefined) continue;
+      const link = document.createElement('a');
+      link.href = sight.url;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      link.textContent = sight.title;
+      L.circleMarker([sight.lat, sight.lon], {
+        pane: 'sights',
+        radius: 7,
+        color: '#ffffff',
+        weight: 2,
+        fillColor: '#e8833a',
+        fillOpacity: 1,
+        bubblingMouseEvents: false,
+      })
+        .bindTooltip(sight.title, { direction: 'top', offset: [0, -6] })
+        .bindPopup(link)
+        .addTo(this.sightLayer!);
+    }
+  }
+
+  private frameSights(city: Place, sights: Landmark[]): void {
+    const points = sights.filter((s) => s.lat !== undefined && s.lon !== undefined).map((s) => L.latLng(s.lat!, s.lon!));
+    this.map?.fitBounds(L.latLngBounds([L.latLng(city.lat, city.lon), ...points]), { maxZoom: 13, padding: [40, 40] });
   }
 
   private drawStars(favorites: Place[], active: Place | null): void {

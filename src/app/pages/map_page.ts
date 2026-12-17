@@ -1,9 +1,12 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, effect, inject, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { CountryApiService, Landmark } from '../core/country_api_service';
+import { CountryFacts, CountryFactsService } from '../core/country_facts';
 import { CountryService } from '../core/country_service';
 import { Favorites } from '../core/favorites';
 import { Place, placesOf } from '../core/places';
 import { SavedPlaces } from '../core/saved_places';
+import { Tracker } from '../core/tracker';
 import { TripService } from '../core/trip_service';
 import { CountryPanel } from '../shared/country_panel';
 import { PlaceSearch } from '../shared/place_search';
@@ -37,6 +40,7 @@ import { WorldMap } from '../shared/world_map';
           [cities]="places()"
           [activeCity]="trip.city()"
           [favorites]="favorites.places()"
+          [sights]="sights.state().data ?? []"
           (citySelected)="trip.pick($event)"
         />
       </app-status>
@@ -46,6 +50,10 @@ import { WorldMap } from '../shared/world_map';
           [place]="chosen"
           [favorite]="favorites.has(chosen)"
           [canFavorite]="favorites.available()"
+          [sights]="sights.state()"
+          [facts]="facts.state()"
+          (sightsRetry)="loadSights(chosen)"
+          (factsRetry)="loadFacts(chosen.country)"
           (favoriteToggled)="favorites.toggle(chosen)"
           (closed)="trip.city.set(null)"
         />
@@ -96,6 +104,10 @@ export class MapPage {
   protected readonly trip = inject(TripService);
   protected readonly favorites = inject(Favorites);
   private readonly saved = inject(SavedPlaces);
+  private readonly api = inject(CountryApiService);
+  private readonly factsApi = inject(CountryFactsService);
+  protected readonly sights = new Tracker<Landmark[]>();
+  protected readonly facts = new Tracker<CountryFacts | null>();
 
   protected readonly places = computed<Place[]>(() => {
     const selected = this.countries.countries().find((c) => c.name === this.trip.destination());
@@ -110,6 +122,23 @@ export class MapPage {
 
   constructor() {
     this.countries.load();
+    effect(() => {
+      const city = this.trip.city();
+      untracked(() => (city ? this.loadSights(city) : this.sights.reset()));
+    });
+    const country = computed(() => this.trip.city()?.country ?? null);
+    effect(() => {
+      const name = country();
+      untracked(() => (name ? this.loadFacts(name) : this.facts.reset()));
+    });
+  }
+
+  protected loadFacts(country: string): void {
+    this.facts.run(this.factsApi.factsOf(country));
+  }
+
+  protected loadSights(city: Place): void {
+    this.sights.run(this.api.getCityLandmarks(city));
   }
 
   protected show(place: Place): void {
