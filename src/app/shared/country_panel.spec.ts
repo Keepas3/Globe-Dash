@@ -1,8 +1,13 @@
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { CountryPanel } from './country_panel';
 
 async function show() {
-  await TestBed.configureTestingModule({ imports: [CountryPanel] }).compileComponents();
+  await TestBed.configureTestingModule({
+    imports: [CountryPanel],
+    providers: [provideHttpClient(), provideHttpClientTesting()],
+  }).compileComponents();
   const fixture = TestBed.createComponent(CountryPanel);
   fixture.componentRef.setInput('place', { name: 'Lyon', country: 'France', lat: 45.75, lon: 4.85, population: 1400000, capital: false });
   await fixture.whenStable();

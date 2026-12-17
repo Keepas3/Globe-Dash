@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const PLACES_URL = 'https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_110m_populated_places.geojson';
+const PLACES_URL = 'https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_50m_populated_places.geojson';
 
 const geojson = JSON.parse(readFileSync(fileURLToPath(new URL('../public/countries.geojson', import.meta.url)), 'utf8'));
 const outPath = fileURLToPath(new URL('../src/app/core/capitals.data.ts', import.meta.url));
@@ -10,7 +10,7 @@ const response = await fetch(PLACES_URL);
 if (!response.ok) throw new Error(`Could not download the populated places: HTTP ${response.status}`);
 const places = (await response.json()).features.map((f) => f.properties);
 
-const countries = geojson.features.filter((f) => f.properties.NAME !== 'Antarctica').sort((a, b) => a.properties.NAME.localeCompare(b.properties.NAME));
+const countries = geojson.features.filter((f) => f.properties.NAME !== 'Antarctica' && f.properties.POP_EST >= 1000 && f.properties.TYPE !== 'Indeterminate').sort((a, b) => a.properties.NAME.localeCompare(b.properties.NAME));
 const polygonsOf = (feature) => (feature.geometry.type === 'Polygon' ? [feature.geometry.coordinates] : feature.geometry.coordinates);
 
 function isInside(feature, lon, lat) {

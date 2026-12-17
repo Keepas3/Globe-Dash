@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import {authGuard} from './core/auth_guard';
+import { authGuard } from './core/auth_guard';
 
 export const routes: Routes = [
   {
@@ -21,7 +21,7 @@ export const routes: Routes = [
   {
     path: 'plan',
     title: 'Plan a trip',
-    canActivate:[authGuard],
+    canActivate: [authGuard],
     loadComponent: () => import('./pages/plan_page').then((m) => m.PlanPage),
   },
   { path: '**', redirectTo: '' },

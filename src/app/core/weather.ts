@@ -14,7 +14,7 @@ export interface TripWeather {
   later: string[];
   lastDate: string;
 }
-export type TempUnit = 'C' | 'F';
+export type TempUnit = 'F' | 'C';
 
 export class WeatherError extends Error {
   override name = 'WeatherError';

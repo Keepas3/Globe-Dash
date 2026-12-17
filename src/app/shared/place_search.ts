@@ -14,7 +14,7 @@ import { StatusMessage } from './status_message';
   template: `
     <label class="field">
       Search any city
-      <input type="search" placeholder="e.g. Honolulu, Venice, Phuket" autocomplete="off" [value]="text()" (input)="type($event)" />
+      <input type="search" placeholder="" autocomplete="off" [value]="text()" (input)="type($event)" />
     </label>
 
     @if (results.state().status !== 'idle') {

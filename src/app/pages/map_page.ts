@@ -1,4 +1,5 @@
 import { Component, computed, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { CountryService } from '../core/country_service';
 import { Favorites } from '../core/favorites';
 import { Place, placesOf } from '../core/places';
@@ -11,22 +12,23 @@ import { WorldMap } from '../shared/world_map';
 
 @Component({
   selector: 'app-map-page',
-  imports: [WorldMap, CountryPanel, PlaceSearch, StatusMessage],
+  imports: [RouterLink, WorldMap, CountryPanel, PlaceSearch, StatusMessage],
   template: `
-    <h1>World map</h1>
+    <header class="page-head">
+      <h1>World map</h1>
+      <p class="hint">
+        @if (trip.destination(); as name) {
+          {{ name }} selected. Click a city dot to open its panel.
+        } @else {
+          Click any country on the map, search for a city, or let us surprise you.
+        }
+      </p>
+    </header>
 
-    <div class="bar">
+    <div class="bar card">
       <button type="button" [disabled]="!countries.countries().length" (click)="trip.surprise()">Surprise me</button>
       <app-place-search />
     </div>
-
-    <p class="hint">
-      @if (trip.destination(); as name) {
-        {{ name }} selected. Click a city dot to open its panel.
-      } @else {
-        Click any country on the map.
-      }
-    </p>
 
     <div class="layout" [class.with-panel]="trip.city()">
       <app-status [status]="countries.status()" error="The map could not be loaded." (retry)="countries.load()">
@@ -49,13 +51,43 @@ import { WorldMap } from '../shared/world_map';
         />
       }
     </div>
+    <p class="caption">Click the map once to zoom with the scroll wheel. Everywhere else, the wheel scrolls the page.</p>
+
+    <section class="favorites card">
+      <h2>Your favorite cities</h2>
+      @if (!favorites.available()) {
+        <p class="hint"><a routerLink="/login">Log in</a> to keep favorite cities here. Press ☆ in a city's panel to add one.</p>
+      } @else if (!favorites.places().length) {
+        <p class="hint">No favorites yet. Pick a city and press ☆ in its panel to keep it here.</p>
+      } @else {
+        <ul>
+          @for (place of favorites.places(); track place.name + place.country) {
+            <li>
+              <button type="button" class="ghost chip" (click)="show(place)">
+                <span class="star">★</span> {{ place.name }} <span class="where">{{ place.country }}</span>
+              </button>
+            </li>
+          }
+        </ul>
+      }
+    </section>
   `,
   styles: `
-    .bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.75rem; }
-    .layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+    .page-head { margin-bottom: 0.9rem; }
+    .page-head h1 { margin: 0; }
+    .page-head .hint { margin: 0.15rem 0 0; }
+    .bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.75rem; margin-bottom: 1rem; padding: 0.75rem 1rem; }
+    .layout { --map-height: clamp(320px, 65vh, 720px); display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+    .caption { margin: 0.5rem 0 0; color: var(--muted); font-size: 0.8rem; }
+    .favorites { margin-top: 1.5rem; }
+    .favorites h2 { margin: 0 0 0.6rem; font-size: 1.1rem; }
+    .favorites .hint { margin: 0; }
+    ul { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+    .star { color: #d99a00; }
+    .where { margin-left: 0.3rem; color: var(--muted); font-size: 0.8rem; }
     @media (min-width: 700px) {
       .layout.with-panel { grid-template-columns: minmax(0, 1fr) 320px; }
-      app-country-panel { height: 70vh; min-height: 320px; }
+      app-country-panel { height: var(--map-height); }
     }
   `,
 })
@@ -78,5 +110,10 @@ export class MapPage {
 
   constructor() {
     this.countries.load();
+  }
+
+  protected show(place: Place): void {
+    this.trip.pick(place);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 }

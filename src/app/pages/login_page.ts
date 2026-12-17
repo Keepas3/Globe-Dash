@@ -25,7 +25,10 @@ import {Router} from '@angular/router';
     </form>
   `,
   styles: `
-    form { display: grid; gap: 0.75rem; max-width: 340px; }
+    :host { display: block; max-width: 380px; margin: 2.5rem auto 0; }
+    h1 { text-align: center; }
+    form { display: grid; gap: 1rem; padding: 1.5rem; box-shadow: 0 4px 16px rgba(28, 42, 51, 0.08); }
+    button[type='submit'] { width: 100%; padding: 0.6rem; }
     .error { color: var(--error); font-size: 0.85rem; }
   `,
     

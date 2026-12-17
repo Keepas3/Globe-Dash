@@ -1,10 +1,11 @@
 import { DecimalPipe } from '@angular/common';
 import { Component, input, output } from '@angular/core';
 import { Place } from '../core/places';
+import { WeatherForecast } from './weather_forecast';
 
 @Component({
   selector: 'app-country-panel',
-  imports: [DecimalPipe],
+  imports: [DecimalPipe, WeatherForecast],
   template: `
     <section class="card" aria-live="polite">
       <header>
@@ -51,7 +52,7 @@ import { Place } from '../core/places';
 
         <section>
           <h3>Weather</h3>
-          <p class="empty">The 7-day forecast will show here.</p>
+          <app-weather-forecast [lat]="place().lat" [lon]="place().lon" />
         </section>
 
         <section>
