@@ -1,5 +1,61 @@
 <h1>Plan a trip</h1>
-<p class="hint">Pick a country, see places to visit, and convert spending money.</p>
+<p class="hint">Pick where and when. See places to visit, the weather for your dates, how far it is from home, and what your budget covers.</p>
+
+<section class="card trip" aria-labelledby="trip-heading">
+    <h2 id="trip-heading">Your trip</h2>
+    <div class="trip-row">
+        <label class="field">
+            Leaving on
+            <input type="date" name="startDate" [min]="todayIso" [ngModel]="startDate()"
+                (ngModelChange)="startDate.set($event)" required />
+        </label>
+        <label class="field">
+            Number of days
+            <input type="number" name="tripDays" min="1" max="60" step="1" [ngModel]="tripDays()"
+                (ngModelChange)="tripDays.set($event ?? NaN)" required />
+        </label>
+        <label class="field">
+            Home country (optional)
+            <select name="homeCountry" [ngModel]="homeCode()" (ngModelChange)="chooseHome($event)">
+                <option value="">Choose your home country…</option>
+                @for (country of countries.state().data ?? []; track country.id) {
+                <option [value]="country.id">{{ country.name }}</option>
+                }
+            </select>
+        </label>
+        @if (tripRange(); as range) {
+        <p class="trip-summary">
+            <strong>{{ tripDays() }} {{ tripDays() === 1 ? 'day' : 'days' }}</strong>
+            <span>{{ range.from }} to {{ range.to }}</span>
+        </p>
+        }
+    </div>
+    @if (tripError()) {
+    <p class="message error-text" role="alert">{{ tripError() }}</p>
+    }
+    @if (journey(); as trip) {
+    <p class="journey">
+        @if (trip.km === 0) {
+        <strong>Home and destination are the same place</strong>
+        <span>No travel needed.</span>
+        } @else {
+        <strong>{{ trip.from }} to {{ trip.to }}</strong>
+        @if (trip.flight) {
+        <span>
+            About {{ trip.km | number }} km ({{ trip.miles | number }} mi) in a straight line, roughly
+            {{ trip.flight }} of flying.
+        </span>
+        } @else {
+        <span>
+            About {{ trip.km | number }} km ({{ trip.miles | number }} mi) apart, close enough that you would not need
+            a flight.
+        </span>
+        }
+        <small>Straight-line distance. Real routes, layovers and waiting time make a trip longer.</small>
+        }
+    </p>
+    }
+</section>
 
 <div class="grid">
     <section class="card" aria-labelledby="country-heading">
@@ -13,6 +69,17 @@
                     }
                 </select>
             </label>
+            @if (cities().length) {
+            <label class="field">
+                City (optional)
+                <select [ngModel]="selectedCityName()" (ngModelChange)="selectCity($event)" name="city">
+                    <option value="">Whole country</option>
+                    @for (city of cities(); track city.name) {
+                    <option [value]="city.name">{{ city.name }}{{ city.capital ? ' (capital)' : '' }}</option>
+                    }
+                </select>
+            </label>
+            }
             @if (selectedCountry(); as country) {
             <p class="facts">
                 <strong>{{ country.capital || 'Capital not listed' }}</strong>
@@ -41,9 +108,25 @@
                 }
             </div>
             } @else if (landmarks.state().status === 'ok') {
-            <p class="hint">No landmarks came back for this country.</p>
+            <p class="hint">No landmarks came back for {{ selectedCity()?.name ?? 'this country' }}.</p>
             }
         </app-status>
+        }
+    </section>
+
+    <div class="side">
+    <section class="card" aria-labelledby="weather-heading">
+        <h2 id="weather-heading">Weather</h2>
+        @if (weatherPlace(); as place) {
+        @if (tripRange(); as range) {
+        <p class="hint">Forecast for {{ place.name }} ({{ range.from }} to {{ range.to }})</p>
+        } @else {
+        <p class="hint">7-day forecast for {{ place.name }}</p>
+        }
+        <app-weather-forecast [lat]="place.lat" [lon]="place.lon" [from]="tripRange()?.from ?? null"
+            [to]="tripRange()?.to ?? null" />
+        } @else {
+        <p class="hint">Pick a country to see its forecast.</p>
         }
     </section>
 
@@ -111,19 +194,11 @@
 
         <section class="budget" aria-labelledby="budget-heading">
             <h3 id="budget-heading">Daily budget allowance</h3>
-            <form (ngSubmit)="calculateDailyAllowance()">
-                <div class="budget-row">
-                    <label class="field">
-                        Total budget (USD)
-                        <input type="number" name="totalBudget" min="0" step="any" [(ngModel)]="totalBudget" required />
-                    </label>
-                    <label class="field">
-                        Trip days
-                        <input type="number" name="tripDays" min="1" step="any" [(ngModel)]="tripDays" required />
-                    </label>
-                </div>
-                <button type="submit">Calculate daily allowance</button>
-            </form>
+            <label class="field">
+                Total budget (USD) for the {{ tripDays() }}-day trip
+                <input type="number" name="totalBudget" min="0" step="any" [ngModel]="totalBudget()"
+                    (ngModelChange)="totalBudget.set($event ?? NaN)" required />
+            </label>
 
             @if (budgetValidationError()) {
             <p class="message error-text" role="alert">{{ budgetValidationError() }}</p>
@@ -131,9 +206,12 @@
             @if (dailyAllowance() !== null) {
             <output class="result" aria-live="polite">
                 <strong>
-                    {{ totalBudget | number: '1.2-2' }} USD over {{ tripDays }} days =
+                    {{ totalBudget() | number: '1.2-2' }} USD over {{ tripDays() }} days =
                     {{ dailyAllowance() | number: '1.2-2' }} USD per day
                 </strong>
+                @if (budgetCheck(); as check) {
+                <span class="budget-check" [class]="'budget-check ' + check.level">{{ check.text }}</span>
+                }
             </output>
             }
 
@@ -157,4 +235,5 @@
             }
         </section>
     </section>
+    </div>
 </div>
