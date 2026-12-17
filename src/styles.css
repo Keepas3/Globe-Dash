@@ -108,6 +108,21 @@ label.field {
   display: none;
 }
 
+.fav-star {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #f5b800;
+  font-size: 26px;
+  line-height: 1;
+  text-shadow: 0 0 2px #1c2a33, 0 0 2px #1c2a33, 0 1px 3px rgba(0, 0, 0, 0.5);
+  cursor: pointer;
+}
+
+.fav-star.active {
+  font-size: 34px;
+}
+
 .leaflet-interactive:focus,
 .leaflet-interactive:focus-visible {
   outline: none;

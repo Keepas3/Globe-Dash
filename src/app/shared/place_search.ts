@@ -3,6 +3,7 @@ import { Component, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subject, debounceTime, distinctUntilChanged } from 'rxjs';
 import { PlaceService, SearchResult } from '../core/place_service';
+import { SavedPlaces } from '../core/saved_places';
 import { Tracker } from '../core/tracker';
 import { TripService } from '../core/trip_service';
 import { StatusMessage } from './status_message';
@@ -48,6 +49,7 @@ import { StatusMessage } from './status_message';
 export class PlaceSearch {
   private readonly places = inject(PlaceService);
   private readonly trip = inject(TripService);
+  private readonly saved = inject(SavedPlaces);
   private readonly typed = new Subject<string>();
 
   protected readonly text = signal('');
@@ -73,8 +75,11 @@ export class PlaceSearch {
 
   protected pick(result: SearchResult): void {
     const { name, country, lat, lon, population } = result;
-    if (country) this.trip.pick({ name, country, lat, lon, population, capital: false });
-    else this.note.set(`${name} is in a place that is not on this map.`);
+    if (country) {
+      const place = { name, country, lat, lon, population, capital: false };
+      this.saved.add(place);
+      this.trip.pick(place);
+    } else this.note.set(`${name} is in a place that is not on this map.`);
     this.text.set('');
     this.results.reset();
     this.typed.next('');

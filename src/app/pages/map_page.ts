@@ -1,6 +1,8 @@
 import { Component, computed, inject } from '@angular/core';
 import { CountryService } from '../core/country_service';
+import { Favorites } from '../core/favorites';
 import { Place, placesOf } from '../core/places';
+import { SavedPlaces } from '../core/saved_places';
 import { TripService } from '../core/trip_service';
 import { CountryPanel } from '../shared/country_panel';
 import { PlaceSearch } from '../shared/place_search';
@@ -32,12 +34,19 @@ import { WorldMap } from '../shared/world_map';
           [(selected)]="trip.destination"
           [cities]="places()"
           [activeCity]="trip.city()"
-          (citySelected)="trip.city.set($event)"
+          [favorites]="favorites.places()"
+          (citySelected)="trip.pick($event)"
         />
       </app-status>
 
       @if (trip.city(); as chosen) {
-        <app-country-panel [place]="chosen" (closed)="trip.city.set(null)" />
+        <app-country-panel
+          [place]="chosen"
+          [favorite]="favorites.has(chosen)"
+          [canFavorite]="favorites.available()"
+          (favoriteToggled)="favorites.toggle(chosen)"
+          (closed)="trip.city.set(null)"
+        />
       }
     </div>
   `,
@@ -53,14 +62,18 @@ import { WorldMap } from '../shared/world_map';
 export class MapPage {
   protected readonly countries = inject(CountryService);
   protected readonly trip = inject(TripService);
+  protected readonly favorites = inject(Favorites);
+  private readonly saved = inject(SavedPlaces);
 
   protected readonly places = computed<Place[]>(() => {
     const selected = this.countries.countries().find((c) => c.name === this.trip.destination());
     if (!selected) return [];
     const places = placesOf(selected);
-    const chosen = this.trip.city();
-    const listed = places.some((p) => p.name === chosen?.name);
-    return chosen && chosen.country === selected.name && !listed ? [...places, chosen] : places;
+    const extra = [...this.saved.places(), this.trip.city()].filter((p): p is Place => !!p && p.country === selected.name);
+    for (const place of extra) {
+      if (!places.some((p) => p.name === place.name)) places.push(place);
+    }
+    return places;
   });
 
   constructor() {

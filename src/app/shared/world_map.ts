@@ -1,7 +1,7 @@
 import { Component, DestroyRef, ElementRef, afterNextRender, effect, inject, input, model, output, signal, untracked, viewChild } from '@angular/core';
 import type { Feature, FeatureCollection } from 'geojson';
 import * as L from 'leaflet';
-import type { Place } from '../core/places';
+import { type Place, samePlace } from '../core/places';
 import { WorldDataService } from '../core/world_service';
 
 const BASE: L.PathOptions = { color: '#ffffff', weight: 0.6, fillColor: '#9fb8a0', fillOpacity: 1, bubblingMouseEvents: false };
@@ -25,6 +25,7 @@ export class WorldMap {
   readonly reachable = input<string[]>([]);
   readonly cities = input<Place[]>([]);
   readonly activeCity = input<Place | null>(null);
+  readonly favorites = input<Place[]>([]);
   readonly citySelected = output<Place>();
 
   private readonly host = viewChild.required<ElementRef<HTMLDivElement>>('host');
@@ -35,6 +36,7 @@ export class WorldMap {
   private labels?: L.LayerGroup;
   private resizeObserver?: ResizeObserver;
   private cityLayer?: L.LayerGroup;
+  private starLayer?: L.LayerGroup;
 
   constructor() {
     this.data.load();
@@ -49,6 +51,8 @@ export class WorldMap {
       this.labels = L.layerGroup().addTo(this.map);
       this.map.createPane('cities').style.zIndex = '450';
       this.cityLayer = L.layerGroup().addTo(this.map);
+      this.map.createPane('stars').style.zIndex = '460';
+      this.starLayer = L.layerGroup().addTo(this.map);
       this.map.on('click', () => this.selected.set(null));
       this.resizeObserver = new ResizeObserver(() => this.map?.invalidateSize());
       this.resizeObserver.observe(this.host().nativeElement);
@@ -82,7 +86,15 @@ export class WorldMap {
     effect(() => {
       const cities = this.cities();
       const active = this.activeCity();
-      if (this.mapReady()) untracked(() => this.drawCities(cities, active));
+      const favorites = this.favorites();
+      if (!this.mapReady()) return;
+      untracked(() => {
+        this.drawCities(
+          cities.filter((city) => !favorites.some((favorite) => samePlace(favorite, city))),
+          active,
+        );
+        this.drawStars(favorites, active);
+      });
     });
 
     effect((onCleanup) => {
@@ -103,10 +115,26 @@ export class WorldMap {
     if (this.map && !this.map.getBounds().pad(-0.05).contains(point)) this.map.panTo(point);
   }
 
+  private drawStars(favorites: Place[], active: Place | null): void {
+    this.starLayer?.clearLayers();
+    for (const place of favorites) {
+      const icon = L.divIcon({
+        className: samePlace(place, active) ? 'fav-star active' : 'fav-star',
+        html: '★',
+        iconSize: [28, 28],
+        iconAnchor: [14, 14],
+      });
+      L.marker([place.lat, place.lon], { icon, pane: 'stars', keyboard: false })
+        .bindTooltip(place.name, { permanent: true, direction: 'top', offset: [0, -12], className: 'city-label' })
+        .on('click', () => this.citySelected.emit(place))
+        .addTo(this.starLayer!);
+    }
+  }
+
   private drawCities(cities: Place[], active: Place | null): void {
     this.cityLayer?.clearLayers();
     for (const city of cities) {
-      const isActive = !!active && active.name === city.name && active.country === city.country;
+      const isActive = samePlace(city, active);
       L.circleMarker([city.lat, city.lon], {
         pane: 'cities',
         radius: isActive ? 9 : 6,

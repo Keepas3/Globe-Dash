@@ -15,7 +15,21 @@ import { Place } from '../core/places';
             <span class="badge">Capital city</span>
           }
         </div>
-        <button type="button" class="ghost" (click)="closed.emit()">Close</button>
+        <div class="actions">
+          <button
+            type="button"
+            class="ghost star"
+            [class.on]="favorite()"
+            [disabled]="!canFavorite()"
+            [attr.aria-pressed]="favorite()"
+            [attr.aria-label]="favorite() ? 'Remove from favorites' : 'Add to favorites'"
+            [title]="canFavorite() ? '' : 'Log in to save favorites'"
+            (click)="favoriteToggled.emit()"
+          >
+            {{ favorite() ? '★' : '☆' }}
+          </button>
+          <button type="button" class="ghost close" (click)="closed.emit()">Close</button>
+        </div>
       </header>
 
       <div class="body">
@@ -51,6 +65,9 @@ import { Place } from '../core/places';
     :host { display: block; min-width: 0; }
     .card { display: flex; flex-direction: column; box-sizing: border-box; height: 100%; padding: 0; overflow: hidden; }
     header { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; padding: 0.9rem 1rem; border-bottom: 1px solid var(--line); background: var(--soft); }
+    .actions { display: flex; gap: 0.4rem; }
+    .star { font-size: 1.1rem; line-height: 1; }
+    .star.on { color: #d99a00; }
     h2 { margin: 0; font-size: 1.35rem; line-height: 1.25; }
     .country { margin: 0.1rem 0 0; color: var(--muted); font-size: 0.9rem; }
     .badge { display: inline-block; margin-top: 0.4rem; padding: 0.1rem 0.55rem; border-radius: 999px; background: var(--accent); color: #fff; font-size: 0.75rem; }
@@ -65,5 +82,8 @@ import { Place } from '../core/places';
 })
 export class CountryPanel {
   readonly place = input.required<Place>();
+  readonly favorite = input(false);
+  readonly canFavorite = input(false);
   readonly closed = output<void>();
+  readonly favoriteToggled = output<void>();
 }

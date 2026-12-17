@@ -10,6 +10,10 @@ export interface Place {
   capital: boolean;
 }
 
+export function samePlace(a: Place, b: Place | null): boolean {
+  return !!b && a.name === b.name && a.country === b.country;
+}
+
 export function placesOf(country: Country): Place[] {
   const rows = CITIES[country.name] ?? [];
   if (!rows.length) {

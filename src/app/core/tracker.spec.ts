@@ -31,6 +31,15 @@ describe('Tracker', () => {
     expect(tracker.state().data).toBe('new');
   });
 
+  it('goes back to idle on reset and ignores the old source', () => {
+    const tracker = new Tracker<number>();
+    const source = new Subject<number>();
+    tracker.run(source);
+    tracker.reset();
+    source.next(1);
+    expect(tracker.state()).toEqual({ status: 'idle', data: null, error: '' });
+  });
+
   it('can load again after an error', () => {
     const tracker = new Tracker<number>();
     tracker.run(throwError(() => new Error('Nope')));
