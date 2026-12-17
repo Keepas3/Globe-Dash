@@ -7,9 +7,9 @@ import { TripService, pickRandom } from './trip_service';
 const LYON: Place = { name: 'Lyon', country: 'France', lat: 45.75, lon: 4.85, population: 1400000, capital: false };
 
 const COUNTRIES: Country[] = [
-  { name: 'France', lat: 48.87, lon: 2.33 },
-  { name: 'Germany', lat: 52.52, lon: 13.4 },
-  { name: 'Japan', lat: 35.69, lon: 139.75 },
+  { name: 'France', lat: 48.87, lon: 2.33, continent: 'Europe', population: 67000000 },
+  { name: 'Germany', lat: 52.52, lon: 13.4, continent: 'Europe', population: 83000000 },
+  { name: 'Japan', lat: 35.69, lon: 139.75, continent: 'Asia', population: 126000000 },
 ];
 
 function setup(countries: Country[] = COUNTRIES): TripService {
@@ -99,7 +99,7 @@ describe('TripService surprise', () => {
   });
 
   it('can pick a city that is not the capital', () => {
-    const trip = setup([{ name: 'France', lat: 48.87, lon: 2.33 }]);
+    const trip = setup([{ name: 'France', lat: 48.87, lon: 2.33, continent: 'Europe', population: 67000000 }]);
     trip.surprise(() => 0.99);
     expect(trip.city()?.capital).toBe(false);
   });

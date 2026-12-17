@@ -1,9 +1,25 @@
 import { CAPITALS } from './capitals.data';
 import { CITIES } from './cities.data';
-import { placesOf } from './places';
+import { distanceKm, placesOf } from './places';
 
 const FRANCE = { name: 'France', lat: 48.87, lon: 2.33 };
 const ISLAND = { name: 'Falkland Is.', lat: -51.7, lon: -57.8 };
+
+describe('distanceKm', () => {
+  it('is zero for the same point', () => {
+    expect(distanceKm(48.85, 2.35, 48.85, 2.35)).toBe(0);
+  });
+
+  it('measures the straight line over the earth', () => {
+    expect(Math.round(distanceKm(48.85, 2.35, 51.5, -0.12))).toBe(343);
+    expect(Math.round(distanceKm(38.9, -77.03, 35.9, 14.51))).toBe(7721);
+  });
+
+  it('is the same in both directions and goes the short way across the date line', () => {
+    expect(distanceKm(48.85, 2.35, 51.5, -0.12)).toBeCloseTo(distanceKm(51.5, -0.12, 48.85, 2.35), 6);
+    expect(Math.round(distanceKm(0, 179, 0, -179))).toBe(222);
+  });
+});
 
 describe('placesOf', () => {
   it('lists the capital first, then the bigger cities', () => {
