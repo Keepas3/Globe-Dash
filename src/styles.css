@@ -19,12 +19,18 @@ body {
 main {
   max-width: 1100px;
   margin: 0 auto;
-  padding: 1rem;
+  padding: 1.25rem 1rem 3rem;
 }
 
 h1 {
   margin: 0 0 0.75rem;
-  font-size: 1.6rem;
+  font-size: 1.75rem;
+  letter-spacing: -0.01em;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 a {
@@ -39,6 +45,7 @@ button {
   color: #fff;
   font: inherit;
   cursor: pointer;
+  transition: background 0.15s;
 }
 
 button:hover:not(:disabled) {
@@ -69,6 +76,11 @@ select {
   font: inherit;
 }
 
+input:focus,
+select:focus {
+  border-color: var(--accent);
+}
+
 input.invalid,
 select.invalid {
   border-color: var(--error);
@@ -87,10 +99,17 @@ label.field {
   border: 1px solid var(--line);
   border-radius: 12px;
   background: #fff;
+  box-shadow: 0 1px 2px rgba(28, 42, 51, 0.06);
 }
 
 .hint {
   color: var(--muted);
+}
+
+.leaflet-interactive:focus,
+.leaflet-interactive:focus-visible,
+.leaflet-container:focus-visible {
+  outline: none;
 }
 
 .leaflet-tooltip.city-label {
@@ -106,6 +125,21 @@ label.field {
 
 .leaflet-tooltip.city-label::before {
   display: none;
+}
+
+.fav-star {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #f5b800;
+  font-size: 26px;
+  line-height: 1;
+  text-shadow: 0 0 2px #1c2a33, 0 0 2px #1c2a33, 0 1px 3px rgba(0, 0, 0, 0.5);
+  cursor: pointer;
+}
+
+.fav-star.active {
+  font-size: 34px;
 }
 
 .leaflet-interactive:focus,

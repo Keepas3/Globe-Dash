@@ -1,183 +1,280 @@
-import { DatePipe } from '@angular/common';
-import { Component, DestroyRef, computed, effect, inject, untracked } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { DecimalPipe } from '@angular/common';
+import { Component, computed, effect, inject, linkedSignal, signal, untracked } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { tap } from 'rxjs';
+import { AuthService } from '../core/auth_service';
+import { CityList } from '../core/city_list';
+import { CountryApiService, CountryOption, Landmark } from '../core/country_api_service';
 import { CountryService } from '../core/country_service';
-import { placesOf } from '../core/places';
-import { notInPast, tripDates } from '../core/trip_dates';
-import { TripService } from '../core/trip_service';
-import { toIsoDate, tripLength } from '../core/weather';
+import { Place, distanceKm } from '../core/places';
+import { CurrencyConversion, CurrencyOption, CurrencyService } from '../core/currency_service';
+import { Tracker } from '../core/tracker';
+import { packzupMidRangeFor } from '../core/travel_costs';
+import { addDays, parseIsoDate, toIsoDate } from '../core/weather';
+import { TODAY } from '../core/weather_service';
 import { StatusMessage } from '../shared/status_message';
-import { TripForecast } from '../shared/trip_forecast';
-
-export const MAX_TRIP_DAYS = 30;
+import { WeatherForecast } from '../shared/weather_forecast';
 
 @Component({
   selector: 'app-plan-page',
-  imports: [DatePipe, ReactiveFormsModule, RouterLink, StatusMessage, TripForecast],
-  template: `
-    <h1>Plan a trip</h1>
-
-    <form class="card form" [formGroup]="form" novalidate>
-      <h2>Where and when</h2>
-
-      <app-status [status]="countries.status()" error="The country list could not be loaded." (retry)="countries.load()">
-        <div class="fields">
-          <label class="field">
-            Country
-            <select formControlName="country" [class.invalid]="show('country')">
-              <option value="" disabled>Choose a country</option>
-              @for (c of countries.countries(); track c.name) {
-                <option [value]="c.name">{{ c.name }}</option>
-              }
-            </select>
-            @if (show('country')) { <span class="error">Choose a country.</span> }
-          </label>
-
-          <label class="field">
-            City
-            <select formControlName="city" [class.invalid]="show('city')">
-              <option value="" disabled>{{ cities().length ? 'Choose a city' : 'Choose a country first' }}</option>
-              @for (p of cities(); track p.name) {
-                <option [value]="p.name">{{ p.name }}{{ p.capital ? ' (capital)' : '' }}</option>
-              }
-            </select>
-            @if (show('city')) { <span class="error">Choose a city.</span> }
-          </label>
-
-          <label class="field">
-            Start date
-            <input type="date" formControlName="start" [min]="today" [class.invalid]="show('start')" />
-            @if (show('start', 'required')) { <span class="error">Choose a start date.</span> }
-            @if (show('start', 'pastDate')) { <span class="error">The trip can't start in the past.</span> }
-          </label>
-
-          <label class="field">
-            End date
-            <input type="date" formControlName="end" [min]="form.controls.start.value || today" [class.invalid]="show('end') || rangeError()" />
-            @if (show('end', 'required')) { <span class="error">Choose an end date.</span> }
-            @if (show('end', 'pastDate')) { <span class="error">The trip can't end in the past.</span> }
-          </label>
-        </div>
-      </app-status>
-
-      @if (form.hasError('endBeforeStart')) {
-        <p class="error" role="alert">The end date must be on or after the start date.</p>
-      }
-      @if (form.getError('tripTooLong'); as err) {
-        <p class="error" role="alert">Trips can be at most {{ err.max }} days. This one is {{ err.actual }}.</p>
-      }
-
-      <div class="actions">
-        <button type="button" class="ghost" [disabled]="!countries.countries().length" (click)="trip.surprise()">Surprise me</button>
-        <a routerLink="/">Pick on the map instead</a>
-        <button type="button" class="ghost" (click)="clear()">Clear trip</button>
-      </div>
-    </form>
-
-    @if (summary(); as s) {
-      <section class="card summary" aria-live="polite">
-        <strong>{{ s.days }} day{{ s.days === 1 ? '' : 's' }} in {{ s.city }}, {{ s.country }}</strong>
-        <span>{{ s.start | date: 'EEE d MMM' }} → {{ s.end | date: 'EEE d MMM y' }}</span>
-      </section>
-    }
-
-    <app-trip-forecast [start]="dates().start" [end]="dates().end" />
-  `,
-  styles: `
-    :host { display: flex; flex-direction: column; gap: 1rem; }
-    h1 { margin-bottom: 0; }
-    h2 { margin: 0 0 0.75rem; font-size: 1.1rem; }
-    .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 0.75rem 1rem; }
-    .field select, .field input { width: 100%; box-sizing: border-box; }
-    .error { margin: 0; color: var(--error); font-size: 0.8rem; }
-    p.error { margin-top: 0.75rem; }
-    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem; margin-top: 1rem; }
-    .summary { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem 1rem; border-left: 4px solid var(--accent); }
-  `,
+  imports: [DecimalPipe, FormsModule, StatusMessage, WeatherForecast],
+  templateUrl: './plan_page.html',
+  styleUrl: './plan_page.css',
 })
 export class PlanPage {
-  protected readonly countries = inject(CountryService);
-  protected readonly trip = inject(TripService);
-  protected readonly today = toIsoDate(new Date());
+  private readonly countryApi = inject(CountryApiService);
+  private readonly currencyApi = inject(CurrencyService);
+  private readonly countryService = inject(CountryService);
+  private readonly cityList = inject(CityList);
+  private readonly today = inject(TODAY);
+  private readonly auth = inject(AuthService);
 
-  protected readonly form = inject(FormBuilder).nonNullable.group(
-    {
-      country: [this.trip.destination() ?? '', Validators.required],
-      city: [this.trip.city()?.name ?? '', Validators.required],
-      start: [this.trip.start(), [Validators.required, notInPast()]],
-      end: [this.trip.end(), [Validators.required, notInPast()]],
-    },
-    { validators: tripDates(MAX_TRIP_DAYS) },
+  protected readonly countries = new Tracker<CountryOption[]>();
+  protected readonly landmarks = new Tracker<Landmark[]>();
+  protected readonly currencies = new Tracker<CurrencyOption[]>();
+  protected readonly conversion = new Tracker<CurrencyConversion>();
+  protected readonly selectedCountryCode = signal('');
+  protected readonly selectedCityName = signal('');
+  protected readonly homeCode = linkedSignal<string | null, string>({
+    source: this.auth.user,
+    computation: (user) => readHome(user),
+  });
+  protected readonly validationError = signal('');
+  protected readonly budgetValidationError = signal('');
+  protected readonly dailyAllowance = signal<number | null>(null);
+
+  protected readonly NaN = Number.NaN;
+  protected readonly todayIso =toIsoDate(this.today());
+  protected readonly startDate = signal(toIsoDate(addDays(this.today(), 1)));
+  protected readonly tripDays = signal(5);
+  protected readonly totalBudget = signal(1400);
+
+  protected amount = 100;
+  protected fromCurrency = 'USD';
+  protected toCurrency = 'EUR';
+
+  protected readonly selectedCountry = computed<CountryOption | null>(
+    () =>
+      this.countries.state().data?.find((country) => country.id === this.selectedCountryCode()) ??
+      null,
   );
 
-  private readonly value = toSignal(this.form.valueChanges, { initialValue: this.form.getRawValue() });
-  private readonly status = toSignal(this.form.statusChanges, { initialValue: this.form.status });
-
-  /** Cities of the chosen country, from the team's city list. */
-  protected readonly cities = computed(() => {
-    const country = this.countries.countries().find((c) => c.name === this.value().country);
-    return country ? placesOf(country) : [];
+  protected readonly cities = computed<Place[]>(() => {
+    const country = this.selectedCountry();
+    if (!country) return [];
+    return this.cityList.citiesOfIso(country.iso2Code).filter((p) => !(p.capital && p.population === null && p.name === p.country));
   });
 
-  /** Dates for the forecast, only when both dates are valid. */
-  protected readonly dates = computed(() => {
-    this.status(); // re-check whenever validity changes
-    const { start, end } = this.form.controls;
-    const ok = start.valid && end.valid && !this.rangeError();
-    return ok ? { start: start.value, end: end.value } : { start: null, end: null };
+  protected readonly selectedCity = computed<Place | null>(
+    () => this.cities().find((city) => city.name === this.selectedCityName()) ?? null,
+  );
+
+  protected readonly weatherPlace = computed<{ name: string; lat: number; lon: number } | null>(() => {
+    const city = this.selectedCity();
+    if (city) return { name: city.name, lat: city.lat, lon: city.lon };
+    const country = this.selectedCountry();
+    if (!country || country.latitude === null || country.longitude === null) return null;
+    return { name: country.capital || country.name, lat: country.latitude, lon: country.longitude };
   });
 
-  protected readonly summary = computed(() => {
-    const city = this.trip.city();
-    const { start, end } = this.dates();
-    if (!city || !start || !end) return null;
-    return { city: city.name, country: city.country, start, end, days: tripLength(start, end) };
+  protected readonly selectedMidRange = computed(() => {
+    const country = this.selectedCountry();
+    return country ? packzupMidRangeFor(country) : null;
+  });
+
+  protected readonly homeCountry = computed<CountryOption | null>(
+    () => this.countries.state().data?.find((country) => country.id === this.homeCode()) ?? null,
+  );
+
+  protected readonly journey = computed<Journey | null>(() => {
+    const home = this.homeCountry();
+    const destination = this.weatherPlace();
+    if (!home || home.latitude === null || home.longitude === null || !destination) return null;
+    const km = distanceKm(home.latitude, home.longitude, destination.lat, destination.lon);
+    return {
+      from: home.capital || home.name,
+      to: destination.name,
+      km: Math.round(km),
+      miles: Math.round(km * MILES_PER_KM),
+      flight: flightTime(km),
+    };
+  });
+
+  protected readonly tripError = computed(() => tripProblem(this.startDate(), this.tripDays(), this.todayIso));
+
+  protected readonly tripRange = computed<{ from: string; to: string } | null>(() => {
+    if (this.tripError()) return null;
+    return { from: this.startDate(), to: toIsoDate(addDays(parseIsoDate(this.startDate()), this.tripDays() - 1)) };
+  });
+
+  protected readonly budgetCheck = computed<{ level: 'below' | 'within' | 'above'; text: string } | null>(() => {
+    const allowance = this.dailyAllowance();
+    const range = this.selectedMidRange();
+    const country = this.selectedCountry();
+    if (allowance === null || !range || !country) return null;
+    const level = allowance < range.min ? 'below' : allowance > range.max ? 'above' : 'within';
+    const perDay = `${Math.round(allowance)} USD per day`;
+    const typical = `${range.min}–${range.max} USD per day in ${country.name}`;
+    const text = {
+      below: `${perDay} is below the typical mid-range of ${typical}. Expect to travel on a tight budget.`,
+      within: `${perDay} is within the typical mid-range of ${typical}.`,
+      above: `${perDay} is above the typical mid-range of ${typical}, so you have room to spare.`,
+    }[level];
+    return { level, text };
   });
 
   constructor() {
-    this.countries.load();
-
-    // Form → TripService: what the user picks here is shared with the map page and saved.
-    const sub = this.form.valueChanges.subscribe(() => {
-      const { country, city, start, end } = this.form.getRawValue();
-      if (country !== this.trip.destination()) this.trip.destination.set(country || null);
-      const place = this.cities().find((p) => p.name === city) ?? null;
-      if (place?.name !== this.trip.city()?.name) this.trip.city.set(place);
-      this.trip.start.set(start);
-      this.trip.end.set(end);
-    });
-    inject(DestroyRef).onDestroy(() => sub.unsubscribe());
-
-    // TripService → form: "Surprise me" or a city picked on the map shows up here.
     effect(() => {
-      const next = {
-        country: this.trip.destination() ?? '',
-        city: this.trip.city()?.name ?? '',
-        start: this.trip.start(),
-        end: this.trip.end(),
-      };
-      untracked(() => {
-        const current = this.form.getRawValue();
-        const changed = (Object.keys(next) as (keyof typeof next)[]).some((key) => current[key] !== next[key]);
-        if (changed) this.form.patchValue(next);
-      });
+      this.totalBudget();
+      this.tripDays();
+      untracked(() => this.calculateDailyAllowance());
     });
+    this.countryService.load();
+    this.loadCountries();
+    this.loadCurrencies();
   }
 
-  protected rangeError(): boolean {
-    return this.form.hasError('endBeforeStart') || this.form.hasError('tripTooLong');
+  protected loadCountries(): void {
+    this.countries.run(
+      this.countryApi.getCountries().pipe(
+        tap((countries) => {
+          const preferred = countries.find((country) => country.id === 'USA') ?? countries[0];
+          if (preferred && !this.selectedCountryCode()) {
+            this.selectedCountryCode.set(preferred.id);
+            this.loadLandmarks(preferred);
+          }
+        }),
+      ),
+    );
   }
 
-  protected show(name: 'country' | 'city' | 'start' | 'end', error?: string): boolean {
-    const control = this.form.controls[name];
-    const touched = control.touched || control.dirty;
-    return touched && (error ? control.hasError(error) : control.invalid);
+  protected selectCountry(code: string): void {
+    this.selectedCountryCode.set(code);
+    this.selectedCityName.set('');
+    this.loadLandmarks();
   }
 
-  protected clear(): void {
-    this.trip.destination.set(null);
-    this.form.reset({ country: '', city: '', start: '', end: '' });
+  protected chooseHome(code: string): void {
+    this.homeCode.set(code);
+    saveHome(this.auth.user(), code);
   }
+
+  protected selectCity(name: string): void {
+    this.selectedCityName.set(name);
+    this.loadLandmarks();
+  }
+
+  protected loadLandmarks(country = this.selectedCountry()): void {
+    if (!country) return;
+    this.landmarks.run(this.countryApi.getLandmarks(country, this.selectedCity()));
+  }
+
+  protected calculateDailyAllowance(): void {
+    const allowance = dailyAllowanceFor(this.totalBudget(), this.tripDays());
+    if (allowance === null) {
+      this.dailyAllowance.set(null);
+      this.budgetValidationError.set(
+        'Enter a total budget of zero or more and a trip length greater than zero days.',
+      );
+      return;
+    }
+    this.budgetValidationError.set('');
+    this.dailyAllowance.set(allowance);
+  }
+
+  protected loadCurrencies(): void {
+    this.currencies.run(
+      this.currencyApi.getCurrencies().pipe(
+        tap((currencies) => {
+          if (!currencies.some((currency) => currency.code === this.fromCurrency)) {
+            this.fromCurrency = currencies[0]?.code ?? '';
+          }
+          if (!currencies.some((currency) => currency.code === this.toCurrency)) {
+            this.toCurrency = currencies[1]?.code ?? currencies[0]?.code ?? '';
+          }
+          this.convert();
+        }),
+      ),
+    );
+  }
+
+  protected swapCurrencies(): void {
+    [this.fromCurrency, this.toCurrency] = [this.toCurrency, this.fromCurrency];
+    this.convert();
+  }
+
+  protected convert(): void {
+    if (!Number.isFinite(this.amount) || this.amount < 0) {
+      this.validationError.set('Enter an amount of zero or more.');
+      return;
+    }
+    if (!this.fromCurrency || !this.toCurrency) {
+      this.validationError.set('Choose both currencies.');
+      return;
+    }
+    this.validationError.set('');
+    this.conversion.run(this.currencyApi.convert(this.amount, this.fromCurrency, this.toCurrency));
+  }
+}
+
+
+export const MAX_TRIP_DAYS = 60;
+
+function homeKey(user: string): string {
+  return `home-country:${user}`;
+}
+
+function readHome(user: string | null): string {
+  if (!user) return '';
+  try {
+    return localStorage.getItem(homeKey(user)) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+function saveHome(user: string | null, code: string): void {
+  if (!user) return;
+  try {
+    if (code) localStorage.setItem(homeKey(user), code);
+    else localStorage.removeItem(homeKey(user));
+  } catch {
+    return;
+  }
+}
+
+const MILES_PER_KM = 0.621371;
+const CRUISE_KMH = 850;
+const TAKEOFF_AND_LANDING_HOURS = 0.5;
+const NO_FLIGHT_BELOW_KM = 150;
+
+export interface Journey {
+  from: string;
+  to: string;
+  km: number;
+  miles: number;
+  flight: string | null;
+}
+
+export function flightTime(km: number): string | null {
+  if (km < NO_FLIGHT_BELOW_KM) return null;
+  const minutes = Math.round(((km / CRUISE_KMH + TAKEOFF_AND_LANDING_HOURS) * 60) / 10) * 10;
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return rest === 0 ? `${hours} h` : hours === 0 ? `${rest} min` : `${hours} h ${rest} min`;
+}
+
+export function tripProblem(start: string, days: number, today: string): string {
+  if (!start || Number.isNaN(parseIsoDate(start).getTime())) return 'Choose the date you are leaving.';
+  if (start < today) return 'The leaving date cannot be in the past.';
+  if (!Number.isInteger(days) || days < 1 || days > MAX_TRIP_DAYS) {
+    return `Enter a whole number of days from 1 to ${MAX_TRIP_DAYS}.`;
+  }
+  return '';
+}
+
+export function dailyAllowanceFor(totalBudget: number, tripDays: number): number | null {
+  if (!Number.isFinite(totalBudget) || totalBudget < 0) return null;
+  if (!Number.isFinite(tripDays) || tripDays <= 0) return null;
+  return totalBudget / tripDays;
 }

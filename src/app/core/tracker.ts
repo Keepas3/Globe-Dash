@@ -27,7 +27,7 @@ export class Tracker<T> {
     this.subscription?.unsubscribe();
     this.state.set({ status: 'idle', data: null, error: '' });
   }
-  
+
   run(source: Observable<T>): void {
     this.subscription?.unsubscribe();
     this.state.set({ status: 'loading', data: null, error: '' });
