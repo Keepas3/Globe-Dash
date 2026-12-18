@@ -1,63 +1,108 @@
 # GlobeDash
 
-An Angular app for researching and planning a trip. Click a country on a world map to see facts, a weather forecast, cities and landmarks from live REST APIs. Then plan a trip with your budget, dates and currency.
+An Angular app for researching and planning a trip.
 
-## Development server
+## Features
 
-To start a local development server, run:
+- **Map:** pick a city to see country facts, weather and things to see. Search any city, or let the app surprise you.
+- **Countries:** a sortable list you can filter by letter, continent or name, with the bigger cities of each country.
+- **Plan a trip** (needs login): choose dates and a destination to see landmarks, the forecast, distance from home, a budget check and a currency converter.
+- **Favorites:** logged in users can star cities.
 
-```bash
-ng serve
-```
+## Setup
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
-
-## Code scaffolding
-
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+You need [Node.js](https://nodejs.org/) and npm.
 
 ```bash
-ng generate component component-name
+npm install
+npm start
 ```
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+Then open `http://localhost:4200/`.
 
-```bash
-ng generate --help
+| Command | What it does |
+| --- | --- |
+| `npm start` | Runs the app and reloads on changes |
+| `npm test` | Runs the unit tests with Vitest |
+| `npm run build` | Builds into `dist/` |
+
+
+## Architecture
+
+Standalone components, signals and lazy loaded routes. Components handle the screen, and services handle data.
+
+```
+src/app/
+  pages/    one component per route
+  shared/   components used by the pages (map, city panel, search, weather, status)
+  layout/   navigation bar
+  core/     services, route guard, data types and stored data
 ```
 
-## Building
+| Route | Page | Login |
+| --- | --- | --- |
+| `/` | Map | No |
+| `/countries` | Countries | No |
+| `/login` | Login | No |
+| `/plan` | Plan a trip | Yes |
 
-To build the project run:
+- **Services** call the APIs with `HttpClient` and turn each reply into the app's own types.
+- **`Tracker`** (`core/tracker.ts`) holds the loading, success and error state of a request. `StatusMessage` shows the spinner, or the error with a "Try again" button.
+- **`authGuard`** sends visitors who are not logged in to `/login`, then back to the page they wanted.
+- **Saved data** (session, favorites, home country and city) is kept in `localStorage`.
+- **Stored data:** country shapes are in `public/countries.geojson`, and cities, capitals and daily costs are in `core/*.data.ts`. The files in `scripts/` generate them.
 
-```bash
-ng build
-```
+## API documentation
 
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
+All requests are `GET` and none needs a key.
 
-## Running unit tests
+### World Bank (`core/country_api_service.ts`, `core/country_facts.ts`)
 
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
+| Endpoint | Parameters | Returns |
+| --- | --- | --- |
+| `https://api.worldbank.org/v2/country` | `format=json`, `per_page=400` | Countries with codes, capital, coordinates, region and income level |
+| `https://api.worldbank.org/v2/country/all/indicator/{code}` | `format=json`, `per_page=400`, `mrnev=1` (latest value) | One value and year per country |
 
-```bash
-ng test
-```
+Indicator codes: `SP.POP.TOTL` (population), `NY.GDP.PCAP.CD` (GDP per person), `SP.DYN.LE00.IN` (life expectancy).
 
-## Running end-to-end tests
+### Open-Meteo (`core/weather_service.ts`, `core/place_service.ts`)
 
-For end-to-end (e2e) testing, run:
+| Endpoint | Parameters | Returns |
+| --- | --- | --- |
+| `https://api.open-meteo.com/v1/forecast` | `latitude`, `longitude`, `daily`, `timezone=auto`, and `forecast_days` or `start_date` and `end_date` | Daily weather code, high, low, rain and wind |
+| `https://geocoding-api.open-meteo.com/v1/search` | `name`, `count=8`, `language=en`, `format=json` | Matching places with country, coordinates and population |
 
-```bash
-ng e2e
-```
+### Wikipedia (`core/country_api_service.ts`)
 
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
+Endpoint: `https://en.wikipedia.org/w/api.php` with `action=query`, `format=json` and `origin=*`.
 
+| Query | Main parameters | Returns |
+| --- | --- | --- |
+| Category search | `list=search`, `srsearch=incategory:"Tourist attractions in {city}"` | Page titles |
+| Nearby search | `list=geosearch`, `gscoord`, `gsradius=10000` | Titles of pages near the city |
+| Page details | `titles`, `prop=pageimages\|description\|pageviews\|coordinates` | Photo, description, views and position |
+| Country landmarks | `generator=search`, `gsrsearch`, `prop=pageimages\|extracts\|info\|coordinates` | Pages with a summary and photo |
 
-## API and resources
+City results are filtered to sights near the city, ranked by page views and limited to 9.
 
+### Frankfurter (`core/currency_service.ts`)
 
-## Additional Resources
+| Endpoint | Parameters | Returns |
+| --- | --- | --- |
+| `https://api.frankfurter.dev/v1/currencies` | none | Currency codes and names |
+| `https://api.frankfurter.dev/v1/latest` | `amount`, `from`, `to` | Converted amount and the rate date |
 
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+### Other sources
+
+| Source | Used for |
+| --- | --- |
+| [Natural Earth](https://www.naturalearthdata.com/) | Country shapes and cities (stored) |
+| [Packzup](https://packzup.com/travel-cost-index-2026/) | Typical daily costs (stored) |
+| [Esri](https://www.esri.com/) | Map background images |
+
+## Limitations
+
+- Forecasts reach 16 days ahead.
+- Flight time is an estimate from straight-line distance, not real flight data.
+- Landmark results depend on how Wikipedia is organized.
+- Saved data stays in one browser.
