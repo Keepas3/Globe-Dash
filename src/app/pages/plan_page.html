@@ -23,6 +23,17 @@
                 }
             </select>
         </label>
+        @if (homeCities().length) {
+        <label class="field">
+            Home city (optional)
+            <select name="homeCity" [ngModel]="homeCityName()" (ngModelChange)="chooseHomeCity($event)">
+                <option value="">Capital city</option>
+                @for (city of homeCities(); track city.name) {
+                <option [value]="city.name">{{ city.name }}{{ city.capital ? ' (capital)' : '' }}</option>
+                }
+            </select>
+        </label>
+        }
         @if (tripRange(); as range) {
         <p class="trip-summary">
             <strong>{{ tripDays() }} {{ tripDays() === 1 ? 'day' : 'days' }}</strong>

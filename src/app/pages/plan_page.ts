@@ -37,7 +37,11 @@ export class PlanPage {
   protected readonly selectedCityName = signal('');
   protected readonly homeCode = linkedSignal<string | null, string>({
     source: this.auth.user,
-    computation: (user) => readHome(user),
+    computation: (user) => readSaved('home-country', user),
+  });
+  protected readonly homeCityName = linkedSignal<string | null, string>({
+    source: this.auth.user,
+    computation: (user) => readSaved('home-city', user),
   });
   protected readonly validationError = signal('');
   protected readonly budgetValidationError = signal('');
@@ -58,12 +62,8 @@ export class PlanPage {
       this.countries.state().data?.find((country) => country.id === this.selectedCountryCode()) ??
       null,
   );
-
-  protected readonly cities = computed<Place[]>(() => {
-    const country = this.selectedCountry();
-    if (!country) return [];
-    return this.cityList.citiesOfIso(country.iso2Code).filter((p) => !(p.capital && p.population === null && p.name === p.country));
-  });
+  
+  protected readonly cities = computed<Place[]>(() => this.citiesIn(this.selectedCountry()));
 
   protected readonly selectedCity = computed<Place | null>(
     () => this.cities().find((city) => city.name === this.selectedCityName()) ?? null,
@@ -86,13 +86,23 @@ export class PlanPage {
     () => this.countries.state().data?.find((country) => country.id === this.homeCode()) ?? null,
   );
 
+  protected readonly homeCities = computed<Place[]>(() => this.citiesIn(this.homeCountry()));
+
+  private readonly homePlace = computed<{ name: string; lat: number; lon: number } | null>(() => {
+    const city = this.homeCities().find((c) => c.name === this.homeCityName());
+    if (city) return { name: city.name, lat: city.lat, lon: city.lon };
+    const country = this.homeCountry();
+    if (!country || country.latitude === null || country.longitude === null) return null;
+    return { name: country.capital || country.name, lat: country.latitude, lon: country.longitude };
+  });
+
   protected readonly journey = computed<Journey | null>(() => {
-    const home = this.homeCountry();
+    const home = this.homePlace();
     const destination = this.weatherPlace();
-    if (!home || home.latitude === null || home.longitude === null || !destination) return null;
-    const km = distanceKm(home.latitude, home.longitude, destination.lat, destination.lon);
+    if (!home || !destination) return null;
+    const km = distanceKm(home.lat, home.lon, destination.lat, destination.lon);
     return {
-      from: home.capital || home.name,
+      from: home.name,
       to: destination.name,
       km: Math.round(km),
       miles: Math.round(km * MILES_PER_KM),
@@ -155,8 +165,15 @@ export class PlanPage {
   }
 
   protected chooseHome(code: string): void {
+    if (code === this.homeCode()) return;
     this.homeCode.set(code);
-    saveHome(this.auth.user(), code);
+    save('home-country', this.auth.user(), code);
+    this.chooseHomeCity('');
+  }
+
+  protected chooseHomeCity(name: string): void {
+    this.homeCityName.set(name);
+    save('home-city', this.auth.user(), name);
   }
 
   protected selectCity(name: string): void {
@@ -203,6 +220,11 @@ export class PlanPage {
     this.convert();
   }
 
+  private citiesIn(country: CountryOption | null): Place[] {
+    if (!country) return [];
+    return this.cityList.citiesOfIso(country.iso2Code).filter((p) => !(p.capital && p.population === null && p.name === p.country));
+  }
+
   protected convert(): void {
     if (!Number.isFinite(this.amount) || this.amount < 0) {
       this.validationError.set('Enter an amount of zero or more.');
@@ -220,24 +242,20 @@ export class PlanPage {
 
 export const MAX_TRIP_DAYS = 60;
 
-function homeKey(user: string): string {
-  return `home-country:${user}`;
-}
-
-function readHome(user: string | null): string {
+function readSaved(name: string, user: string | null): string {
   if (!user) return '';
   try {
-    return localStorage.getItem(homeKey(user)) ?? '';
+    return localStorage.getItem(`${name}:${user}`) ?? '';
   } catch {
     return '';
   }
 }
 
-function saveHome(user: string | null, code: string): void {
+function save(name: string, user: string | null, value: string): void {
   if (!user) return;
   try {
-    if (code) localStorage.setItem(homeKey(user), code);
-    else localStorage.removeItem(homeKey(user));
+    if (value) localStorage.setItem(`${name}:${user}`, value);
+    else localStorage.removeItem(`${name}:${user}`);
   } catch {
     return;
   }

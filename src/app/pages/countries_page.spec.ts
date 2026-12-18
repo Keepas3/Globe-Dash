@@ -30,10 +30,6 @@ async function show(status: LoadStatus = 'ok') {
     visited.push(url);
     return true;
   }) as never;
-  const scrolled: string[] = [];
-  Element.prototype.scrollIntoView = function (this: Element) {
-    scrolled.push(this.id);
-  };
   const names = () => [...el.querySelectorAll('tr.row .country-name')].map((n) => n.textContent);
   const change = async (selector: string, value: string, event: 'input' | 'change') => {
     const field = el.querySelector<HTMLInputElement | HTMLSelectElement>(selector)!;
@@ -50,7 +46,7 @@ async function show(status: LoadStatus = 'ok') {
     await fixture.whenStable();
   };
   const cityNames = () => [...el.querySelectorAll('.city .city-name')].map((n) => n.textContent?.replace(/\s+/g, ' ').trim());
-  return { fixture, el, service, visited, scrolled, names, change, sortOn, openRow, cityNames };
+  return { fixture, el, service, visited, names, change, sortOn, openRow, cityNames };
 }
 
 describe('CountriesPage', () => {
@@ -118,21 +114,61 @@ describe('CountriesPage', () => {
     expect(names()).toEqual(['Japan', 'France', 'Malta', 'Curaçao', 'Niue']);
   });
 
-  it('offers letters to jump to and only enables the ones that have a country', async () => {
-    const { el, scrolled, fixture } = await show();
-    const letters = [...el.querySelectorAll<HTMLButtonElement>('.letter')];
-    expect(letters).toHaveLength(26);
-    expect(letters.filter((b) => !b.disabled).map((b) => b.textContent)).toEqual(['C', 'F', 'J', 'M', 'N']);
-    letters.find((b) => b.textContent === 'M')!.click();
-    await fixture.whenStable();
-    expect(scrolled).toEqual(['row-3']);
-    expect(el.querySelector('#row-3 .country-name')?.textContent).toBe('Malta');
+  const letterButton = (el: HTMLElement, label: string) =>
+    [...el.querySelectorAll<HTMLButtonElement>('.letter')].find((b) => b.textContent?.trim() === label)!;
+
+  it('offers All and every letter, enabling only the ones that have a country', async () => {
+    const { el } = await show();
+    const buttons = [...el.querySelectorAll<HTMLButtonElement>('.letter')];
+    expect(buttons).toHaveLength(27);
+    expect(buttons.filter((b) => !b.disabled).map((b) => b.textContent?.trim())).toEqual(['All', 'C', 'F', 'J', 'M', 'N']);
+    expect(letterButton(el, 'All').getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('hides the letters when the list is not sorted by name', async () => {
-    const { el, sortOn } = await show();
+  it('shows only the countries that start with the chosen letter, until it is pressed again', async () => {
+    const { el, names, fixture } = await show();
+    letterButton(el, 'M').click();
+    await fixture.whenStable();
+    expect(names()).toEqual(['Malta']);
+    expect(el.querySelector('.count')?.textContent).toContain('Showing 1 of 5 countries');
+    expect(letterButton(el, 'M').getAttribute('aria-pressed')).toBe('true');
+    letterButton(el, 'M').click();
+    await fixture.whenStable();
+    expect(names()).toHaveLength(5);
+  });
+
+  it('switches letters and goes back to every country with All', async () => {
+    const { el, names, fixture } = await show();
+    letterButton(el, 'F').click();
+    await fixture.whenStable();
+    letterButton(el, 'J').click();
+    await fixture.whenStable();
+    expect(names()).toEqual(['Japan']);
+    letterButton(el, 'All').click();
+    await fixture.whenStable();
+    expect(names()).toHaveLength(5);
+  });
+
+  it('works together with the search, and the chosen letter can still be switched off', async () => {
+    const { el, names, change, fixture } = await show();
+    letterButton(el, 'F').click();
+    await fixture.whenStable();
+    await change('input[type="search"]', 'jap', 'input');
+    expect(names()).toEqual([]);
+    expect(el.querySelector('.empty')?.textContent).toContain('All letters');
+    expect(letterButton(el, 'F').disabled).toBe(false);
+    letterButton(el, 'F').click();
+    await fixture.whenStable();
+    expect(names()).toEqual(['Japan']);
+  });
+
+  it('keeps the letters when sorted by something else', async () => {
+    const { el, names, sortOn, fixture } = await show();
+    letterButton(el, 'M').click();
+    await fixture.whenStable();
     await sortOn('Population');
-    expect(el.querySelector('.letters')).toBeNull();
+    expect(el.querySelector('.letters')).not.toBeNull();
+    expect(names()).toEqual(['Malta']);
   });
 
   it('opens a country to list its cities, capital first', async () => {

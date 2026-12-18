@@ -78,16 +78,36 @@ describe('CountryPanel', () => {
       expect(el.querySelector('.loading')).not.toBeNull();
     });
 
-    it('lists each landmark with its photo, link and description', async () => {
+    it('lists each landmark with its photo, name and description', async () => {
       const { fixture, el } = await show();
       fixture.componentRef.setInput('sights', { status: 'ok', data: SIGHTS, error: '' });
       await fixture.whenStable();
       const items = el.querySelectorAll('.sights li');
       expect(items.length).toBe(2);
       expect(items[0].querySelector('img')?.getAttribute('src')).toBe('https://img/louvre.jpg');
-      expect(items[0].querySelector('a')?.getAttribute('href')).toBe('https://en.wikipedia.org/wiki/Louvre');
+      expect(items[0].querySelector('.sight-name')?.textContent).toBe('Louvre');
+      expect(items[0].querySelector('a')).toBeNull();
       expect(items[0].textContent).toContain('Art museum in Paris');
       expect(items[1].querySelector('img')).toBeNull();
+    });
+
+    it('asks to show the landmark on the map when its card is pressed', async () => {
+      const { fixture, el } = await show();
+      const picked: string[] = [];
+      fixture.componentInstance.sightPicked.subscribe((sight) => picked.push(sight.title));
+      fixture.componentRef.setInput('sights', { status: 'ok', data: SIGHTS, error: '' });
+      await fixture.whenStable();
+      el.querySelectorAll<HTMLButtonElement>('button.sight')[1].click();
+      expect(picked).toEqual(['Arc de Triomphe']);
+    });
+
+    it('links to Wikipedia instead when a landmark has no position to show', async () => {
+      const { fixture, el } = await show();
+      const nowhere = { title: 'Lost Hall', extract: 'Hall', thumbnail: null, url: 'https://en.wikipedia.org/wiki/Lost_Hall' };
+      fixture.componentRef.setInput('sights', { status: 'ok', data: [nowhere], error: '' });
+      await fixture.whenStable();
+      expect(el.querySelector('button.sight')).toBeNull();
+      expect(el.querySelector('.sight a')?.getAttribute('href')).toBe(nowhere.url);
     });
 
     it('says so when nothing was found', async () => {

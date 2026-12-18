@@ -284,6 +284,61 @@ describe('PlanPage remembers the home country', () => {
   });
 });
 
+describe('PlanPage home city', () => {
+  beforeEach(() => localStorage.setItem('user', 'user'));
+  afterEach(() => localStorage.clear());
+
+  const from = (trip: () => Element) => trip().querySelector('.journey strong')!.textContent;
+  const picker = (el: HTMLElement) => el.querySelector<HTMLSelectElement>('select[name="homeCity"]');
+
+  it('is offered only once the home country has cities', async () => {
+    const { el, choose } = await show();
+    expect(picker(el)).toBeNull();
+    await choose('homeCountry', 'USA');
+    expect(picker(el)).toBeNull();
+    await choose('homeCountry', 'MLT');
+    const names = [...picker(el)!.options].map((o) => o.textContent?.trim());
+    expect(names).toEqual(['Capital city', 'Valletta (capital)', 'Mdina']);
+  });
+
+  it('measures from the chosen city, and from the capital without one', async () => {
+    const { choose, trip } = await show();
+    await choose('homeCountry', 'MLT');
+    expect(from(trip)).toBe('Valletta to Washington D.C.');
+    await choose('homeCity', 'Mdina');
+    expect(from(trip)).toBe('Mdina to Washington D.C.');
+    expect(trip().querySelector('.journey')!.textContent).toContain('7,714 km');
+    await choose('homeCity', '');
+    expect(from(trip)).toBe('Valletta to Washington D.C.');
+  });
+
+  it('remembers the city on the next visit', async () => {
+    localStorage.setItem('home-country:user', 'MLT');
+    localStorage.setItem('home-city:user', 'Mdina');
+    const { el, trip } = await show();
+    expect(picker(el)!.value).toBe('Mdina');
+    expect(from(trip)).toBe('Mdina to Washington D.C.');
+  });
+
+  it('saves the city and forgets it when the home country changes', async () => {
+    const { choose } = await show();
+    await choose('homeCountry', 'MLT');
+    await choose('homeCity', 'Mdina');
+    expect(localStorage.getItem('home-city:user')).toBe('Mdina');
+    await choose('homeCountry', 'USA');
+    expect(localStorage.getItem('home-city:user')).toBeNull();
+    await choose('homeCountry', 'MLT');
+    expect(localStorage.getItem('home-city:user')).toBeNull();
+  });
+
+  it('uses the capital when the saved city is not in the list', async () => {
+    localStorage.setItem('home-country:user', 'MLT');
+    localStorage.setItem('home-city:user', 'Atlantis');
+    const { trip } = await show();
+    expect(from(trip)).toBe('Valletta to Washington D.C.');
+  });
+});
+
 describe('PlanPage budget', () => {
   it('works out the daily allowance from the budget and the days of the trip', async () => {
     const { budget } = await show();
