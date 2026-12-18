@@ -61,7 +61,7 @@ import { WorldMap } from '../shared/world_map';
         />
       }
     </div>
-    <p class="caption">Click the map once to zoom with the scroll wheel. There's nothing in Antartica, so don't bother checking for life.</p>
+    <p class="caption">Click the map once to zoom with the scroll wheel. There's nothing in Antarctica, so don't bother checking for life.</p>
 
     <section class="favorites card">
       <h2>Your favorite cities</h2>

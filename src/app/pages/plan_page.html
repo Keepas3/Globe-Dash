@@ -155,7 +155,7 @@
                         <select name="fromCurrency" [(ngModel)]="fromCurrency">
                             @for (currency of currencies.state().data ?? []; track currency.code) {
                             <option [value]="currency.code">
-                                {{ currency.code }} — {{ currency.name }}
+                                {{ currency.code }} - {{ currency.name }}
                             </option>
                             }
                         </select>
@@ -169,7 +169,7 @@
                         <select name="toCurrency" [(ngModel)]="toCurrency">
                             @for (currency of currencies.state().data ?? []; track currency.code) {
                             <option [value]="currency.code">
-                                {{ currency.code }} — {{ currency.name }}
+                                {{ currency.code }} - {{ currency.name }}
                             </option>
                             }
                         </select>
