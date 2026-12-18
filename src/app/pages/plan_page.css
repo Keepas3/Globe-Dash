@@ -11,12 +11,13 @@
 
 .trip-row {
     display: grid;
-    grid-template-columns: minmax(0, 12rem) minmax(0, 8rem) minmax(0, 16rem) 1fr;
+    grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr));
     gap: 0.85rem;
     align-items: end;
 }
 
 .trip-summary {
+    grid-column: 1 / -1;
     display: flex;
     flex-wrap: wrap;
     gap: 0.2rem 0.8rem;

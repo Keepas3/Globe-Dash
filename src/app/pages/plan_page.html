@@ -23,6 +23,17 @@
                 }
             </select>
         </label>
+        @if (homeCities().length) {
+        <label class="field">
+            Home city (optional)
+            <select name="homeCity" [ngModel]="homeCityName()" (ngModelChange)="chooseHomeCity($event)">
+                <option value="">Capital city</option>
+                @for (city of homeCities(); track city.name) {
+                <option [value]="city.name">{{ city.name }}{{ city.capital ? ' (capital)' : '' }}</option>
+                }
+            </select>
+        </label>
+        }
         @if (tripRange(); as range) {
         <p class="trip-summary">
             <strong>{{ tripDays() }} {{ tripDays() === 1 ? 'day' : 'days' }}</strong>
@@ -144,7 +155,7 @@
                         <select name="fromCurrency" [(ngModel)]="fromCurrency">
                             @for (currency of currencies.state().data ?? []; track currency.code) {
                             <option [value]="currency.code">
-                                {{ currency.code }} — {{ currency.name }}
+                                {{ currency.code }} - {{ currency.name }}
                             </option>
                             }
                         </select>
@@ -158,7 +169,7 @@
                         <select name="toCurrency" [(ngModel)]="toCurrency">
                             @for (currency of currencies.state().data ?? []; track currency.code) {
                             <option [value]="currency.code">
-                                {{ currency.code }} — {{ currency.name }}
+                                {{ currency.code }} - {{ currency.name }}
                             </option>
                             }
                         </select>

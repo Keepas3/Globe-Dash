@@ -87,13 +87,27 @@ import { WeatherForecast } from './weather_forecast';
               <ul class="sights">
                 @for (sight of sights().data; track sight.title) {
                   <li>
-                    @if (sight.thumbnail) {
-                      <img [src]="sight.thumbnail" [alt]="sight.title" loading="lazy" />
+                    @if (sight.lat !== undefined) {
+                      <button type="button" class="sight" title="Show on the map" (click)="sightPicked.emit(sight)">
+                        @if (sight.thumbnail) {
+                          <img [src]="sight.thumbnail" [alt]="sight.title" loading="lazy" />
+                        }
+                        <span>
+                          <span class="sight-name">{{ sight.title }}</span>
+                          <span class="sight-about">{{ sight.extract }}</span>
+                        </span>
+                      </button>
+                    } @else {
+                      <div class="sight">
+                        @if (sight.thumbnail) {
+                          <img [src]="sight.thumbnail" [alt]="sight.title" loading="lazy" />
+                        }
+                        <span>
+                          <a class="sight-name" [href]="sight.url" target="_blank" rel="noopener">{{ sight.title }}</a>
+                          <span class="sight-about">{{ sight.extract }}</span>
+                        </span>
+                      </div>
                     }
-                    <div>
-                      <a [href]="sight.url" target="_blank" rel="noopener">{{ sight.title }}</a>
-                      <p>{{ sight.extract }}</p>
-                    </div>
                   </li>
                 }
               </ul>
@@ -125,10 +139,11 @@ import { WeatherForecast } from './weather_forecast';
     .facts div { padding: 0.5rem 0.65rem; border: 1px solid var(--line); border-radius: 10px; }
     .facts small { margin-left: 0.35rem; color: var(--muted); font-size: 0.7rem; font-weight: 400; }
     .sights { display: flex; flex-direction: column; gap: 0.6rem; margin: 0; padding: 0; list-style: none; }
-    .sights li { display: flex; gap: 0.6rem; align-items: center; }
+    .sight { display: flex; gap: 0.6rem; align-items: center; box-sizing: border-box; width: 100%; padding: 0.25rem; border-radius: 10px; background: transparent; color: var(--ink); font-weight: 400; text-align: left; }
+    button.sight:hover:not(:disabled) { background: var(--soft); }
     .sights img { flex: none; width: 4.5rem; height: 3.5rem; border-radius: 8px; object-fit: cover; }
-    .sights a { font-weight: 600; }
-    .sights p { margin: 0.1rem 0 0; color: var(--muted); font-size: 0.8rem; }
+    .sight-name { display: block; color: var(--accent-dark); font-weight: 600; }
+    .sight-about { display: block; margin-top: 0.1rem; color: var(--muted); font-size: 0.8rem; }
     .empty { margin: 0; padding: 0.8rem; border: 1px dashed var(--line); border-radius: 10px; color: var(--muted); font-size: 0.85rem; }
   `,
 })
@@ -140,6 +155,7 @@ export class CountryPanel {
   readonly factsRetry = output<void>();
   readonly sights = input<Loadable<Landmark[]>>({ status: 'idle', data: null, error: '' });
   readonly sightsRetry = output<void>();
+  readonly sightPicked = output<Landmark>();
   readonly closed = output<void>();
   readonly favoriteToggled = output<void>();
 }

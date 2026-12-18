@@ -13,6 +13,7 @@ const WORLD_CENTER: L.LatLngExpression = [20, 0];
 const WORLD_ZOOM = 2;
 const TILE_ZOOM = 4;
 const CITY_ZOOM = 7;
+const SIGHT_ZOOM = 13;
 const TILES_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}';
 const TILES_CREDIT = 'Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ';
 
@@ -46,6 +47,7 @@ export class WorldMap {
   private cityLayer?: L.LayerGroup;
   private starLayer?: L.LayerGroup;
   private sightLayer?: L.LayerGroup;
+  private readonly sightPins = new Map<string, L.CircleMarker>();
   private detailLevel = 0;
 
   constructor() {
@@ -179,6 +181,7 @@ export class WorldMap {
 
   private drawSights(sights: Landmark[]): void {
     this.sightLayer?.clearLayers();
+    this.sightPins.clear();
     for (const sight of sights) {
       if (sight.lat === undefined || sight.lon === undefined) continue;
       const link = document.createElement('a');
@@ -186,7 +189,7 @@ export class WorldMap {
       link.target = '_blank';
       link.rel = 'noopener';
       link.textContent = sight.title;
-      L.circleMarker([sight.lat, sight.lon], {
+      const pin = L.circleMarker([sight.lat, sight.lon], {
         pane: 'sights',
         radius: 7,
         color: '#ffffff',
@@ -198,7 +201,17 @@ export class WorldMap {
         .bindTooltip(sight.title, { direction: 'top', offset: [0, -6] })
         .bindPopup(link)
         .addTo(this.sightLayer!);
+      this.sightPins.set(sight.title, pin);
     }
+  }
+
+  showSight(sight: Landmark): void {
+    const pin = this.sightPins.get(sight.title);
+    if (!this.map || !pin) return;
+    const zoom = this.map.getZoom() < CITY_ZOOM ? SIGHT_ZOOM : this.map.getZoom();
+    this.map.setView(pin.getLatLng(), zoom);
+    pin.openPopup();
+    this.host().nativeElement.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
   }
 
   private frameSights(city: Place, sights: Landmark[]): void {

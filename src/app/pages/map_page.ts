@@ -23,7 +23,7 @@ import { WorldMap } from '../shared/world_map';
         @if (trip.destination(); as name) {
           {{ name }} selected. Click a city dot to open its panel.
         } @else {
-          Click any country on the map, search for a city, or let us surprise you.
+          Click any country on the map, search for a city, or select Surprise me.
         }
       </p>
     </header>
@@ -36,6 +36,7 @@ import { WorldMap } from '../shared/world_map';
     <div class="layout" [class.with-panel]="trip.city()">
       <app-status [status]="countries.status()" error="The map could not be loaded." (retry)="countries.load()">
         <app-world-map
+          #map
           [(selected)]="trip.destination"
           [cities]="places()"
           [activeCity]="trip.city()"
@@ -53,13 +54,14 @@ import { WorldMap } from '../shared/world_map';
           [sights]="sights.state()"
           [facts]="facts.state()"
           (sightsRetry)="loadSights(chosen)"
+          (sightPicked)="map.showSight($event)"
           (factsRetry)="loadFacts(chosen.country)"
           (favoriteToggled)="favorites.toggle(chosen)"
           (closed)="trip.city.set(null)"
         />
       }
     </div>
-    <p class="caption">Click the map once to zoom with the scroll wheel. Everywhere else, the wheel scrolls the page.</p>
+    <p class="caption">Click the map once to zoom with the scroll wheel. There's nothing in Antarctica, so don't bother checking for life.</p>
 
     <section class="favorites card">
       <h2>Your favorite cities</h2>
@@ -85,7 +87,7 @@ import { WorldMap } from '../shared/world_map';
     .page-head h1 { margin: 0; }
     .page-head .hint { margin: 0.15rem 0 0; }
     .bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.75rem; margin-bottom: 1rem; padding: 0.75rem 1rem; }
-    .layout { --map-height: clamp(320px, 65vh, 720px); display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+    .layout { --map-height: clamp(320px, 75vh, 820px); display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
     .caption { margin: 0.5rem 0 0; color: var(--muted); font-size: 0.8rem; }
     .favorites { margin-top: 1.5rem; }
     .favorites h2 { margin: 0 0 0.6rem; font-size: 1.1rem; }

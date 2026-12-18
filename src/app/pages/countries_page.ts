@@ -16,6 +16,10 @@ function fold(text: string): string {
   return text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 }
 
+function firstLetter(name: string): string {
+  return fold(name).charAt(0).toUpperCase();
+}
+
 @Component({
   selector: 'app-countries-page',
   imports: [DecimalPipe, RouterLink, StatusMessage],
@@ -26,14 +30,20 @@ function fold(text: string): string {
     </header>
 
     <app-status [status]="countryService.status()" error="The countries could not be loaded." (retry)="countryService.load()">
-      @if (sortKey() === 'name') {
-        <nav class="letters" aria-label="Jump to a letter">
-          <span class="meta">Countries that start with:</span>
-          @for (letter of letters; track letter) {
-            <button type="button" class="letter" [disabled]="!firstRows().has(letter)" (click)="jump(letter)">{{ letter }}</button>
-          }
-        </nav>
-      }
+      <nav class="letters" aria-label="Filter by first letter">
+        <span class="meta">Countries that start with:</span>
+        <button type="button" class="letter all" [class.on]="!letter()" [attr.aria-pressed]="!letter()" (click)="letter.set('')">All</button>
+        @for (option of letters; track option) {
+          <button
+            type="button"
+            class="letter"
+            [class.on]="letter() === option"
+            [attr.aria-pressed]="letter() === option"
+            [disabled]="!available().has(option) && letter() !== option"
+            (click)="pickLetter(option)"
+          >{{ option }}</button>
+        }
+      </nav>
 
       <div class="bar">
         <label class="field">
@@ -73,7 +83,7 @@ function fold(text: string): string {
             </thead>
             <tbody>
               @for (country of shown(); track country.name; let i = $index) {
-                <tr class="row" [class.open]="open() === country.name" [attr.id]="'row-' + i" (click)="toggle(country)">
+                <tr class="row" [class.open]="open() === country.name" (click)="toggle(country)">
                   <td class="num">{{ i + 1 }}</td>
                   <td>
                     <button type="button" class="link" [attr.aria-expanded]="open() === country.name">
@@ -120,7 +130,7 @@ function fold(text: string): string {
           </table>
         </div>
       } @else {
-        <p class="empty card">No countries match your search. Try a shorter name or choose All continents.</p>
+        <p class="empty card">No countries match. Try a shorter name, or choose All continents and All letters.</p>
       }
     </app-status>
   `,
@@ -133,6 +143,7 @@ function fold(text: string): string {
     .letter { min-width: 1.6rem; padding: 0.15rem 0.3rem; background: transparent; color: var(--accent-dark); font-weight: 600; text-decoration: underline; }
     .letter:hover:not(:disabled) { background: var(--soft); color: var(--accent-dark); }
     .letter:disabled { background: transparent; color: #aab8c0; text-decoration: none; }
+    .letter.on, .letter.on:hover:not(:disabled) { background: var(--accent); color: #fff; text-decoration: none; }
     .bar { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.75rem; }
     .bar select { width: 100%; box-sizing: border-box; }
     .bar label { flex: 1 1 150px; }
@@ -155,7 +166,7 @@ function fold(text: string): string {
     .pop { font-weight: 600; color: var(--accent-dark); font-variant-numeric: tabular-nums; }
     .region { color: var(--muted); }
     .chev { width: 2rem; text-align: center; }
-    .row { cursor: pointer; scroll-margin-top: 8rem; }
+    .row { cursor: pointer; }
     .row:hover, .row.open { background: var(--soft); }
     .row.open td { border-bottom-color: transparent; }
     .chevron { display: inline-block; color: var(--muted); transition: transform 0.15s; }
@@ -194,21 +205,29 @@ export class CountriesPage {
   protected readonly letters = LETTERS;
   protected readonly query = signal('');
   protected readonly continent = signal('');
+  protected readonly letter = signal('');
   protected readonly sortKey = signal<SortKey>('name');
   protected readonly ascending = signal(true);
   protected readonly open = signal<string | null>(null);
 
   protected readonly continents = computed(() => [...new Set(this.countryService.countries().map((c) => c.continent))].sort());
 
-  protected readonly shown = computed<Country[]>(() => {
+  private readonly matches = computed<Country[]>(() => {
     const query = fold(this.query().trim());
     const continent = this.continent();
-    const key = this.sortKey();
-    const direction = this.ascending() ? 1 : -1;
-    const matches = this.countryService
+    return this.countryService
       .countries()
       .filter((c) => (!continent || c.continent === continent) && fold(c.name).includes(query));
-    return [...matches].sort((a, b) => {
+  });
+
+  protected readonly available = computed(() => new Set(this.matches().map((c) => firstLetter(c.name))));
+
+  protected readonly shown = computed<Country[]>(() => {
+    const letter = this.letter();
+    const key = this.sortKey();
+    const direction = this.ascending() ? 1 : -1;
+    const matches = this.matches().filter((c) => !letter || firstLetter(c.name) === letter);
+    return matches.sort((a, b) => {
       if (key === 'population') {
         if (a.population === null || b.population === null) return a.population === b.population ? 0 : a.population === null ? 1 : -1;
         return (a.population - b.population) * direction || a.name.localeCompare(b.name);
@@ -216,15 +235,6 @@ export class CountriesPage {
       const first = key === 'continent' ? a.continent.localeCompare(b.continent) * direction : 0;
       return first || a.name.localeCompare(b.name) * (key === 'name' ? direction : 1);
     });
-  });
-
-  protected readonly firstRows = computed(() => {
-    const rows = new Map<string, number>();
-    this.shown().forEach((country, index) => {
-      const letter = fold(country.name).charAt(0).toUpperCase();
-      if (!rows.has(letter)) rows.set(letter, index);
-    });
-    return rows;
   });
 
   protected readonly cities = computed<Place[]>(() => {
@@ -259,9 +269,8 @@ export class CountriesPage {
     return this.ascending() ? 'ascending' : 'descending';
   }
 
-  protected jump(letter: string): void {
-    const index = this.firstRows().get(letter);
-    if (index !== undefined) document.getElementById('row-' + index)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  protected pickLetter(letter: string): void {
+    this.letter.update((current) => (current === letter ? '' : letter));
   }
 
   protected toggle(country: Country): void {
